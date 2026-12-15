@@ -760,7 +760,7 @@ export const PillApp: React.FC = () => {
 
         {visualMode === 'recording' && (
           <div
-            className="pill-capsule-transition flex h-[36px] w-[200px] cursor-grab items-center justify-between rounded-full pl-[10px] pr-[6px] active:cursor-grabbing"
+            className="pill-capsule-transition flex h-[36px] w-[172px] cursor-grab items-center gap-[4px] rounded-full pl-[11px] pr-[6px] active:cursor-grabbing"
             style={activeCapsuleStyle}
           >
             <span className="cv-rec-dot h-[5px] w-[5px] shrink-0 rounded-full bg-[#ef4444]" />
@@ -769,11 +769,11 @@ export const PillApp: React.FC = () => {
               type="button"
               aria-label="Stop and transcribe"
               onClick={handleStopFromPill}
-              className="mx-[3px] flex h-[28px] flex-1 cursor-pointer items-center justify-center gap-[5px] rounded-full px-[4px] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
+              className="flex h-[28px] flex-1 cursor-pointer items-center justify-start gap-[6px] rounded-full px-[4px] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
             >
-              <CentaurHornIcon size={19} showWaves={false} className="text-[#f4f4f5]" />
+              <CentaurHornIcon size={18} showWaves={false} className="text-[#f4f4f5]" />
               <VoiceWaveformBars levels={waveformLevels} staticMode={isStaticScreenshot} />
-              <span className="pill-mono ml-[3px] shrink-0 text-[11px] font-medium tabular-nums text-[#e4e4e7]">
+              <span className="pill-mono w-[32px] shrink-0 text-left text-[11px] font-medium tabular-nums text-[#e4e4e7]">
                 {formatElapsed(effectiveUiState.startedAtMs, nowMs)}
               </span>
             </button>
