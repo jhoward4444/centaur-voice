@@ -1,0 +1,58 @@
+appId: com.centaurvoice.app
+productName: Centaur Voice
+publish: null
+npmRebuild: false
+directories:
+  output: out/package
+  buildResources: build
+files:
+  - package.json
+  - dist/**/*
+  - "!**/node_modules/sharp/**/*"
+  - "!**/node_modules/@img/**/*"
+  - "!**/node_modules/onnxruntime-node/bin/*/linux/**/*"
+  - "!**/node_modules/koffi/build/koffi/linux_*/**/*"
+  - "!**/node_modules/koffi/build/koffi/musl_*/**/*"
+  - "!**/node_modules/koffi/build/koffi/freebsd_*/**/*"
+  - "!**/node_modules/koffi/build/koffi/openbsd_*/**/*"
+asar: true
+asarUnpack:
+  - "**/node_modules/koffi/**"
+  - "**/node_modules/onnxruntime-node/**"
+  - "**/node_modules/onnxruntime-common/**"
+  - "**/node_modules/@huggingface/transformers/**"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  files:
+    - "!**/node_modules/onnxruntime-node/bin/*/darwin/**/*"
+    - "!**/node_modules/onnxruntime-node/bin/*/win32/arm64/**/*"
+    - "!**/node_modules/koffi/build/koffi/darwin_*/**/*"
+    - "!**/node_modules/koffi/build/koffi/win32_arm64/**/*"
+    - "!**/node_modules/koffi/build/koffi/win32_ia32/**/*"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  shortcutName: Centaur Voice
+  uninstallDisplayName: Centaur Voice
+  artifactName: Centaur-Voice-Setup-${version}.${ext}
+  deleteAppDataOnUninstall: false
+mac:
+  category: public.app-category.productivity
+  artifactName: Centaur-Voice-${version}-${arch}.${ext}
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  icon: build/icon.png
+  files:
+    - "!**/node_modules/onnxruntime-node/bin/*/win32/**/*"
+    - "!**/node_modules/koffi/build/koffi/win32_*/**/*"
+  extendInfo:
+    LSUIElement: true
+    NSMicrophoneUsageDescription: "Centaur Voice uses your microphone strictly for local on-device speech dictation."
+    NSAppleEventsUsageDescription: "Centaur Voice uses System Events to paste dictated text into your active application."

@@ -1,0 +1,31 @@
+:root {
+  /* Surfaces */
+  --cv-bg-sidebar: #0c0c0e;
+  --cv-bg-canvas: #111113;
+  --cv-bg-elevated: #18181b;
+  --cv-bg-control-hover: #222226;
+  --cv-bg-pill: rgba(15, 15, 18, 0.94);
+
+  /* Borders (1px hairlines only) */
+  --cv-border-subtle: rgba(255, 255, 255, 0.08);
+  --cv-border-default: rgba(255, 255, 255, 0.14);
+  --cv-border-strong: rgba(255, 255, 255, 0.22);
+
+  /* Typography (WCAG AA/AAA compliant on #111113 and #0c0c0e) */
+  --cv-text-primary: #f4f4f5;
+  --cv-text-secondary: #c4c4cc;
+  --cv-text-muted: #9ca3af;
+
+  /* Restrained Functional Accents (Status & Primary CTA only) */
+  --cv-cta-bg: #f4f4f5;
+  --cv-cta-fg: #09090b;
+  --cv-cta-hover: #e4e4e7;
+  --cv-status-ready: #10b981;
+  --cv-status-prompt: #38bdf8;
+  --cv-status-recording: #ef4444;
+  --cv-status-warning: #f59e0b;
+
+  /* Font stacks */
+  --cv-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --cv-font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+}

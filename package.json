@@ -1,0 +1,65 @@
+{
+  "name": "centaur-voice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone 100% offline desktop voice dictation for Windows and macOS",
+  "author": "Josh Howard",
+  "license": "MIT",
+  "homepage": "https://github.com/jhoward4444/centaur-voice#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jhoward4444/centaur-voice.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jhoward4444/centaur-voice/issues"
+  },
+  "keywords": [
+    "voice-dictation",
+    "speech-to-text",
+    "offline",
+    "whisper",
+    "parakeet",
+    "onnx",
+    "electron",
+    "windows",
+    "macos"
+  ],
+  "main": "dist/main/index.mjs",
+  "type": "module",
+  "scripts": {
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:renderer": "vite build",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build": "npm run build:renderer && npm run build:electron",
+    "dev": "node scripts/dev.mjs",
+    "verify:visuals": "npm run build && node scripts/verify-visuals.mjs",
+    "package:win": "npm run build && electron-builder --win nsis --x64",
+    "package:mac": "npm run build && electron-builder --mac dmg",
+    "package:dir": "npm run build && electron-builder --win --x64 --dir"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.4.0",
+    "koffi": "^2.15.0",
+    "lucide-react": "^0.475.0",
+    "onnxruntime-node": "1.21.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "pngjs": "^7.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.0"
+  }
+}

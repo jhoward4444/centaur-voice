@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-electron/
+renderer-dist/
+out/
+release/
+artifacts/
+*.log
+npm-debug.log*
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.env
+.env.*
