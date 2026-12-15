@@ -31,6 +31,20 @@ jobs:
       - name: Package Windows NSIS installer
         run: npm run package:win
 
+      - name: Smoke-test packaged Windows app outside repo
+        shell: pwsh
+        run: |
+          $iso = Join-Path $env:RUNNER_TEMP "centaur-voice-isolated"
+          $smokeOut = Join-Path $env:RUNNER_TEMP "smoke.json"
+          Copy-Item -Recurse -Force "out/package/win-unpacked" $iso
+          $proc = Start-Process -FilePath (Join-Path $iso "Centaur Voice.exe") -ArgumentList "--smoke-test", "--smoke-test-out=$smokeOut" -PassThru -Wait
+          if (-not (Test-Path $smokeOut)) { throw "Smoke test did not produce $smokeOut" }
+          $json = Get-Content $smokeOut -Raw | ConvertFrom-Json
+          Write-Host ($json | ConvertTo-Json)
+          if ($proc.ExitCode -ne 0 -or $json.status -ne "SMOKE_OK" -or -not $json.koffi -or -not $json.onnxruntime -or -not $json.transformers) {
+            throw "Packaged Windows smoke test failed!"
+          }
+
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:

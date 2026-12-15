@@ -71,6 +71,8 @@ export class PillWindowController {
       y: bounds.y,
       width: bounds.width,
       height: bounds.height,
+      title: '',
+      ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
       transparent: true,
       frame: false,
       focusable: false,

@@ -103,10 +103,15 @@ export class DarwinPlatformAdapter implements DesktopPlatformAdapter {
         ['-e', 'tell application "System Events" to keystroke "v" using command down'],
         (err) => {
           if (err) {
+            const msg = err.message || '';
+            const isAutomationDenied =
+              msg.includes('-1743') || /not authorized to send apple events/i.test(msg);
             resolve({
               pasted: false,
               accessibilityGranted: true,
-              reason: err.message || 'osascript paste failed',
+              reason: isAutomationDenied
+                ? 'Enable Automation for Centaur Voice → System Events in System Settings → Privacy & Security.'
+                : msg || 'osascript paste failed',
             });
             return;
           }

@@ -45,6 +45,8 @@ nsis:
 mac:
   category: public.app-category.productivity
   artifactName: Centaur-Voice-${version}-${arch}.${ext}
+  identity: "-"
+  gatekeeperAssess: false
   target:
     - target: dmg
       arch: [arm64, x64]

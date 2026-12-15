@@ -27,9 +27,13 @@ Grab the latest installer from **[GitHub Releases](https://github.com/jhoward444
 
 - **Windows (x64):** Download `Centaur-Voice-Setup-*.exe` and run the installer.
   - *SmartScreen note:* Because the open-source installer is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install.
-- **macOS (Apple Silicon & Intel):** Download the `.dmg`, drag **Centaur Voice** into **Applications**, and launch it.
-  - *Gatekeeper note:* If unsigned, right-click the app → **Open** on first launch (or allow it in **System Settings → Privacy & Security**).
-  - *Permissions:* Grant **Microphone** access for recording and **Accessibility** access so Centaur Voice can auto-paste into other apps (Settings → General includes a one-click prompt).
+  - *Tray visibility:* On Windows 11, Centaur Voice sets `IsPromoted = 1` once on its own `NotifyIconSettings` registry key so the tray icon stays visible in the bottom-right corner (respecting your choice if you later hide it in Windows Taskbar settings).
+- **macOS:**
+  - **Apple Silicon (M1/M2/M3/M4):** Download `Centaur-Voice-*-arm64.dmg`
+  - **Intel Mac:** Download `Centaur-Voice-*-x64.dmg`
+  - Drag **Centaur Voice** into **Applications** and launch it.
+  - *Gatekeeper note (macOS 15 Sequoia+):* Because the open-source build is ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS may block the first launch. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** (or run `xattr -cr "/Applications/Centaur Voice.app"` in Terminal as a fallback).
+  - *Permissions:* Grant **Microphone** (recording), **Accessibility** (keyboard simulation), and **Automation → System Events** (auto-pasting into other apps). Settings → General includes a one-click prompt for Accessibility.
 
 ---
 
@@ -51,7 +55,7 @@ Models are downloaded on demand to your local app data folder and can be switche
 | **Whisper Tiny** | ~75 MB | English | Low-RAM laptops and quick notes |
 | **Whisper Base** | ~140 MB | English | Lightweight everyday dictation on modest CPUs |
 | **Whisper Small** | ~460 MB | English | Structured prose and longer dictation |
-| **Parakeet v2** *(Recommended)* | ~630 MB | English | Best balance of speed and ~6% WER accuracy on modern CPUs & GPUs |
+| **Parakeet v2** *(Recommended)* | ~630 MB | English | Best balance of speed and high accuracy on modern CPUs & GPUs (16 GB+ RAM recommended) |
 | **Parakeet v3** | ~650 MB | 25 EU Languages | Fast multilingual European dictation |
 | **Whisper Large v3 Turbo** | ~820 MB | 99 Languages | Maximum language coverage & technical jargon (best with GPU) |
 
@@ -91,6 +95,26 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 - [`SPEC.md`](./SPEC.md) — Product requirements, pill state machine, and offline post-processing rules
 - [`UI-DESIGN.md`](./UI-DESIGN.md) — Dark UI design tokens and layout guidelines
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Electron Main, Floating Pill, Settings, ASR Worker, and native platform adapters
+
+---
+
+## Privacy & Local Storage
+
+- **No telemetry, analytics, or cloud transcription.** Network requests only occur when you explicitly download a speech model from Hugging Face.
+- **Clipboard note:** Auto-paste uses your OS clipboard. If you have OS cloud clipboard sync enabled (Windows Clipboard Sync or Apple Universal Clipboard), turn off **Keep Copy on Clipboard** in Settings → General so Centaur Voice restores your previous clipboard right after pasting.
+- **Where files live:**
+  - Preferences & local dictation history (last 100 entries): Electron `userData` (`%APPDATA%\centaur-voice` on Windows, `~/Library/Application Support/centaur-voice` on macOS).
+  - Downloaded models: `%LOCALAPPDATA%\CentaurVoice\models` on Windows, `~/Library/Application Support/CentaurVoice/models` on macOS.
+
+---
+
+## Model Licenses & Credits
+
+Speech models are downloaded directly on demand by the user from Hugging Face (no weights are bundled in this repository):
+
+- **Parakeet TDT v2 & v3** — NVIDIA ([CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)), ONNX conversions by [istupakov](https://huggingface.co/istupakov)
+- **Whisper** — OpenAI ([MIT](https://github.com/openai/whisper/blob/main/LICENSE)), ONNX conversions by [onnx-community](https://huggingface.co/onnx-community)
+- **Moonshine** — Useful Sensors ([MIT](https://github.com/usefulsensors/moonshine/blob/main/LICENSE)), ONNX conversions by [onnx-community](https://huggingface.co/onnx-community)
 
 ---
 

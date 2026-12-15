@@ -6,7 +6,29 @@
 // ============================================================
 
 import fs from 'node:fs';
+import { register as registerModuleHook } from 'node:module';
 import path from 'node:path';
+
+// Intercept the unused 'sharp' image-processing dependency imported eagerly by
+// @huggingface/transformers so Whisper & Moonshine run cleanly in packaged apps
+// without shipping 20MB+ of per-arch native image binaries.
+try {
+  registerModuleHook(
+    `data:text/javascript,${encodeURIComponent(
+      `export async function resolve(specifier, context, nextResolve) {
+        if (specifier === 'sharp') {
+          return {
+            shortCircuit: true,
+            url: 'data:text/javascript,export default function sharp(){throw new Error("Image processing is unused in Centaur Voice");}',
+          };
+        }
+        return nextResolve(specifier, context);
+      }`,
+    )}`,
+  );
+} catch {
+  // Ignore if running in an environment where module hooks are unavailable.
+}
 import type {
   AddCustomModelInput,
   AsrWorkerEvent,

@@ -96,7 +96,7 @@ export async function loadTransformersWithComputeDevice(
   };
   mod.env.cacheDir = cacheDir;
   mod.env.allowLocalModels = true;
-  mod.env.allowRemoteModels = true;
+  mod.env.allowRemoteModels = false;
 
   if (device !== 'cpu') {
     const probe = await probeVoiceGpuBackends();

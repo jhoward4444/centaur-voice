@@ -359,7 +359,6 @@ export function SettingsApp() {
 
           <button
             type="button"
-            title="Close Settings"
             aria-label="Close Settings"
             onClick={() => void window.centaurSettings.close()}
             className="cv-no-drag -mr-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] transition-colors duration-100 hover:bg-[#18181b] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"

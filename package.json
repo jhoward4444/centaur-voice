@@ -36,7 +36,7 @@
     "dev": "node scripts/dev.mjs",
     "verify:visuals": "npm run build && node scripts/verify-visuals.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64",
-    "package:mac": "npm run build && electron-builder --mac dmg",
+    "package:mac": "npm run build && electron-builder --mac dmg --arm64 --x64",
     "package:dir": "npm run build && electron-builder --win --x64 --dir"
   },
   "dependencies": {
