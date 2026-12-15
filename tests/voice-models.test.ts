@@ -168,7 +168,7 @@ describe('voice-models', () => {
     fs.writeFileSync(path.join(parakeetDir, 'encoder-model.int8.onnx'), Buffer.alloc(150_000, 2));
 
     expect(hasAnyInstalledVoiceModel(root)).toBe(true);
-    expect(findVoiceModelDir('parakeet-tdt-0.6b-int8', root)).toBe(parakeetDir);
+    expect(findVoiceModelDir('parakeet-tdt-0.6b-int8', root)).toBe(fs.realpathSync(parakeetDir));
 
     const statuses = listVoiceModelsStatus(root);
     const parakeetStatus = statuses.find((m) => m.id === 'parakeet-tdt-0.6b-int8');
