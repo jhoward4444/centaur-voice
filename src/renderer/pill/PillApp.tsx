@@ -465,10 +465,13 @@ export const PillApp: React.FC = () => {
       hoveredRef.current = false;
       setIsHovered(false);
       setModeTooltipVisible(false);
+      // Give the smaller capsule a paint before shrinking the native window.
       requestAnimationFrame(() => {
-        if (!hoveredRef.current) {
-          void window.centaurPill.setHovered(false);
-        }
+        requestAnimationFrame(() => {
+          if (!hoveredRef.current && !isDraggingRef.current) {
+            void window.centaurPill.setHovered(false);
+          }
+        });
       });
     }, 220);
   }, []);
