@@ -115,8 +115,19 @@ export class TrayController {
   private loadTrayIcon(recording: boolean): NativeImage {
     if (recording) {
       if (this.recordingIcon) return this.recordingIcon;
-      const recPath = this.resolveAssetPath('tray-recording.png');
-      const img = nativeImage.createFromPath(recPath);
+      const rec16Path = this.resolveAssetPath('tray-recording-16.png');
+      const rec32Path = this.resolveAssetPath('tray-recording.png');
+      const img = nativeImage.createFromPath(fs.existsSync(rec16Path) ? rec16Path : rec32Path);
+      if (fs.existsSync(rec16Path) && fs.existsSync(rec32Path)) {
+        try {
+          img.addRepresentation({
+            scaleFactor: 2.0,
+            buffer: fs.readFileSync(rec32Path),
+          });
+        } catch {
+          // Ignore if representation fails
+        }
+      }
       this.recordingIcon = img;
       return img;
     }

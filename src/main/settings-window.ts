@@ -154,6 +154,7 @@ export class SettingsWindowController {
   close(): void {
     const win = this.getWindow();
     if (win) {
+      win.hide();
       win.close();
     }
   }

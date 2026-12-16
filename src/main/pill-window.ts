@@ -72,9 +72,15 @@ export class PillWindowController {
       width: bounds.width,
       height: bounds.height,
       title: '',
-      ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
+      ...(process.platform === 'darwin'
+        ? { type: 'panel' as const }
+        : process.platform === 'win32'
+          ? { type: 'toolbar' as const }
+          : {}),
       transparent: true,
+      backgroundColor: '#00000000',
       frame: false,
+      thickFrame: false,
       focusable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
