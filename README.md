@@ -1,8 +1,32 @@
 # Centaur Voice
 
+[![Latest Release](https://img.shields.io/github/v/release/jhoward4444/centaur-voice?style=flat-square&label=release)](https://github.com/jhoward4444/centaur-voice/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/jhoward4444/centaur-voice/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/jhoward4444/centaur-voice/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-52525b?style=flat-square)](#download--install)
+[![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](./LICENSE)
+
 **100% offline, ultra-minimal desktop voice dictation for Windows and macOS.**
 
 Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) with a tiny, non-focus-stealing floating pill. Press a global shortcut, speak, and your words are transcribed locally on-device and pasted straight into whatever app you're typing in — no accounts, no API keys, no cloud audio uploads, and no telemetry.
+
+---
+
+## Preview
+
+### Floating Pill (Zero Focus Stealing)
+
+| Hover | Recording | Held Fallback (No Focus / Paste Blocked) |
+| :---: | :---: | :---: |
+| <img src="./docs/screenshots/pill-hover.png" alt="Floating pill hover state" width="136" /> | <img src="./docs/screenshots/pill-recording.png" alt="Floating pill recording state with live waveform" width="172" /> | <img src="./docs/screenshots/pill-held.png" alt="Floating pill held transcript card with Paste and Copy actions" width="240" /> |
+
+### Settings & Local Model Manager
+
+<p align="center">
+  <img src="./docs/screenshots/settings-general.png" alt="Centaur Voice General Settings" width="760" />
+</p>
+<p align="center">
+  <img src="./docs/screenshots/settings-models.png" alt="Centaur Voice Local Models Manager" width="760" />
+</p>
 
 ---
 
@@ -95,6 +119,20 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 - [`SPEC.md`](./SPEC.md) — Product requirements, pill state machine, and offline post-processing rules
 - [`UI-DESIGN.md`](./UI-DESIGN.md) — Dark UI design tokens and layout guidelines
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Electron Main, Floating Pill, Settings, ASR Worker, and native platform adapters
+
+---
+
+## Troubleshooting & FAQ
+
+- **Why does Windows SmartScreen or macOS Gatekeeper show a warning?**
+  Centaur Voice is an independent open-source project and the installers aren't yet signed with paid Windows EV / Apple Developer certificates. You can verify the entire codebase here, inspect the [GitHub Actions release workflow](./.github/workflows/release.yml) that builds every installer directly from this repo, or [build from source](#building-from-source) in 3 commands.
+- **It transcribed my speech, but didn't paste into my app.**
+  - **macOS:** Make sure both **Accessibility** and **Automation → System Events** are enabled for Centaur Voice in *System Settings → Privacy & Security*.
+  - **Windows:** Standard user apps cannot inject keystrokes into elevated (*Run as Administrator*) windows (such as an Admin Terminal). In that case, Centaur Voice holds the transcript in the pill with one-click **Copy** / **Paste** buttons.
+- **My Bluetooth headphones switch to muffled call audio when dictating.**
+  Turn on **Avoid Bluetooth Earbud Mic** in *Settings → General*. Centaur Voice will prefer your laptop or desk microphone instead of triggering Bluetooth Hands-Free Profile (HFP), keeping your headphone audio crisp.
+- **How do I remove downloaded models or uninstall cleanly?**
+  Delete any model directly in *Settings → Models* (or click **Open Folder** to manage them manually). Uninstalling the app preserves your downloaded models and preferences; to wipe everything, also delete `%LOCALAPPDATA%\CentaurVoice` and `%APPDATA%\centaur-voice` on Windows (or `~/Library/Application Support/CentaurVoice` and `~/Library/Application Support/centaur-voice` on macOS).
 
 ---
 
