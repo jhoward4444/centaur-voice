@@ -76,6 +76,37 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run package:mac
 
+      - name: Smoke-test packaged macOS app outside repo
+        shell: bash
+        run: |
+          APP_SRC="out/package/mac-arm64/Centaur Voice.app"
+          if [ ! -d "$APP_SRC" ]; then
+            APP_SRC="$(find out/package -maxdepth 2 -name 'Centaur Voice.app' -type d | head -n 1)"
+          fi
+          if [ -z "$APP_SRC" ] || [ ! -d "$APP_SRC" ]; then
+            echo "Could not find packaged macOS .app bundle" >&2
+            exit 1
+          fi
+          ISO_DIR="$RUNNER_TEMP/centaur-voice-isolated"
+          SMOKE_OUT="$RUNNER_TEMP/smoke.json"
+          rm -rf "$ISO_DIR"
+          mkdir -p "$ISO_DIR"
+          cp -R "$APP_SRC" "$ISO_DIR/Centaur Voice.app"
+          "$ISO_DIR/Centaur Voice.app/Contents/MacOS/Centaur Voice" --smoke-test "--smoke-test-out=$SMOKE_OUT"
+          if [ ! -f "$SMOKE_OUT" ]; then
+            echo "Smoke test did not produce $SMOKE_OUT" >&2
+            exit 1
+          fi
+          cat "$SMOKE_OUT"
+          node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (data.status !== "SMOKE_OK" || !data.onnxruntime || !data.transformers) {
+              console.error("Packaged macOS smoke test failed:", data);
+              process.exit(1);
+            }
+          ' "$SMOKE_OUT"
+
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
