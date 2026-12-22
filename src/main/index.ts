@@ -229,12 +229,7 @@ if (gotSingleInstanceLock) {
 
     const settingsWin = new SettingsWindowController({
       onBlur: () => shortcuts.setCaptureActive(false),
-      onClosed: () => {
-        shortcuts.setCaptureActive(false);
-        if (!isQuitting && process.platform === 'win32') {
-          pillWin.refreshIdleSurface();
-        }
-      },
+      onClosed: () => shortcuts.setCaptureActive(false),
     });
 
     function buildPillUiState(): VoicePillUiState {

@@ -224,18 +224,6 @@ export class PillWindowController {
     }
   }
 
-  refreshIdleSurface(): void {
-    const win = this.getWindow();
-    if (!win?.isVisible() || this.isDragging) return;
-    if (this.stateInput.recordingState !== 'idle' || this.stateInput.heldText) return;
-
-    // Refresh the native transparent surface after Settings loses activation.
-    // Keep the renderer alive and never activate the pill.
-    win.hide();
-    this.syncBounds();
-    win.webContents.invalidate();
-  }
-
   dragStart(): void {
     if (!this.getWindow()) return;
     this.isDragging = true;
