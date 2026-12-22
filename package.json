@@ -51,7 +51,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^35.0.0",
+    "electron": "^36.9.5",
     "electron-builder": "^25.1.8",
     "esbuild": "^0.25.0",
     "pngjs": "^7.0.0",
