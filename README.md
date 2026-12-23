@@ -3,7 +3,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/jhoward4444/centaur-voice?style=flat-square&label=release)](https://github.com/jhoward4444/centaur-voice/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/jhoward4444/centaur-voice/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/jhoward4444/centaur-voice/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-52525b?style=flat-square)](#download--install)
-[![License: MIT](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](./LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-52525b?style=flat-square)](./LICENSE)
 
 **100% offline, ultra-minimal desktop voice dictation for Windows and macOS.**
 
@@ -50,13 +50,13 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 Grab the latest installer from **[GitHub Releases](https://github.com/jhoward4444/centaur-voice/releases)**:
 
 - **Windows (x64):** Download `Centaur-Voice-Setup-*.exe` and run the installer.
-  - *SmartScreen note:* Because the open-source installer is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install.
+  - *SmartScreen note:* Because the installer is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install.
   - *Tray visibility:* On Windows 11, Centaur Voice sets `IsPromoted = 1` once on its own `NotifyIconSettings` registry key so the tray icon stays visible in the bottom-right corner (respecting your choice if you later hide it in Windows Taskbar settings).
 - **macOS 13 Ventura or later:**
   - **Apple Silicon (M1/M2/M3/M4):** Download `Centaur-Voice-*-arm64.dmg`
   - **Intel Mac:** Download `Centaur-Voice-*-x64.dmg`
   - Drag **Centaur Voice** into **Applications** and launch it.
-  - *Gatekeeper note (macOS 15 Sequoia+):* Because the open-source build is ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS may block the first launch. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** (or run `xattr -cr "/Applications/Centaur Voice.app"` in Terminal as a fallback).
+  - *Gatekeeper note (macOS 15 Sequoia+):* Because the build is ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS may block the first launch. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** (or run `xattr -cr "/Applications/Centaur Voice.app"` in Terminal as a fallback).
   - *Permissions:* Grant **Microphone** (recording), **Accessibility** (keyboard simulation), and **Automation → System Events** (auto-pasting into other apps). Settings → General includes a one-click prompt for Accessibility.
 
 ---
@@ -146,7 +146,7 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 ## Troubleshooting & FAQ
 
 - **Why does Windows SmartScreen or macOS Gatekeeper show a warning?**
-  Centaur Voice is an independent open-source project and the installers aren't yet signed with paid Windows EV / Apple Developer certificates. You can verify the entire codebase here, inspect the [GitHub Actions release workflow](./.github/workflows/release.yml) that builds every installer directly from this repo, or [build from source](#building-from-source) in 3 commands.
+  Centaur Voice is an independent, source-available project and the installers aren't yet signed with paid Windows EV / Apple Developer certificates. You can verify the entire codebase here, inspect the [GitHub Actions release workflow](./.github/workflows/release.yml) that builds every installer directly from this repo, or [build from source](#building-from-source) in 3 commands.
 - **It transcribed my speech, but didn't paste into my app.**
   - **macOS:** Make sure both **Accessibility** and **Automation → System Events** are enabled for Centaur Voice in *System Settings → Privacy & Security*.
   - **Windows:** Standard user apps cannot inject keystrokes into elevated (*Run as Administrator*) windows (such as an Admin Terminal). In that case, Centaur Voice holds the transcript in the pill with one-click **Copy** / **Paste** buttons.
@@ -167,7 +167,11 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 
 ---
 
-## Model Licenses & Credits
+## Licenses & Credits
+
+Centaur Voice is built with [Electron](https://www.electronjs.org), [ONNX Runtime](https://onnxruntime.ai), [Transformers.js](https://github.com/huggingface/transformers.js), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [Lucide](https://lucide.dev) icons and [Koffi](https://koffi.dev). Their licenses are in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), which is also included with the app.
+
+### Speech models
 
 Speech models are downloaded directly on demand by the user from Hugging Face (no weights are bundled in this repository):
 
@@ -180,6 +184,8 @@ Speech models are downloaded directly on demand by the user from Hugging Face (n
 
 ## License
 
-MIT — see [`LICENSE`](./LICENSE).
+[PolyForm Noncommercial 1.0.0](./LICENSE). In short: you can use, change and share Centaur Voice for free for any noncommercial purpose, but you may not sell it or use it commercially. The license text is what counts, not this summary. For commercial use, [open an issue](https://github.com/jhoward4444/centaur-voice/issues) to ask.
+
+Versions 0.1.0 to 0.1.2 were released under the MIT license and remain available under it.
 
 Centaur Voice is an independent project. It is not affiliated with or endorsed by Superwhisper, Wispr Flow, NVIDIA, OpenAI, or any other company mentioned here.

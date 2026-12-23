@@ -4,7 +4,7 @@
   "private": true,
   "description": "Standalone 100% offline desktop voice dictation for Windows and macOS",
   "author": "Josh Howard",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "homepage": "https://github.com/jhoward4444/centaur-voice#readme",
   "repository": {
     "type": "git",

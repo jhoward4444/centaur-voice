@@ -1,6 +1,6 @@
 // ============================================================
 // MODULE: engine/voice-postprocess
-// Purpose: Pure transcript post-processor for SuperWhisper-style modes (`raw`, `clean`,
+// Purpose: Pure transcript post-processor for the dictation modes (`raw`, `clean`,
 // `prompt`) plus user-defined technical vocabulary and spoken replacement rules (`from -> to`).
 // ============================================================
 // Why pure and dependency-free: runs immediately after ONNX inference in <0.5ms with zero extra

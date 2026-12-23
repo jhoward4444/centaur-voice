@@ -2,7 +2,7 @@
 
 ## 1. Vision & Core Invariants
 
-**Centaur Voice** is a lightweight, fast, 100% offline, standalone voice dictation application for **Windows** and **macOS** (inspired by SuperWhisper and Wispr Flow).
+**Centaur Voice** is a lightweight, fast, 100% offline, standalone voice dictation application for **Windows** and **macOS**.
 
 It exists as its own completely independent desktop product so the owner can dictate into any application (Cursor, VS Code, Chrome, Slack, Notion, Word, Windows Terminal, or Centaur itself) **even while rebuilding, restarting, or not running Centaur**.
 

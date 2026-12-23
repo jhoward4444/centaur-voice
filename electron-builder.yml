@@ -15,6 +15,9 @@ files:
   - "!**/node_modules/koffi/build/koffi/musl_*/**/*"
   - "!**/node_modules/koffi/build/koffi/freebsd_*/**/*"
   - "!**/node_modules/koffi/build/koffi/openbsd_*/**/*"
+extraResources:
+  - LICENSE
+  - THIRD-PARTY-NOTICES.txt
 asar: true
 asarUnpack:
   - "**/node_modules/koffi/**"
