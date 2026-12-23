@@ -86,6 +86,28 @@ You can also register custom Hugging Face ONNX/Whisper repositories in **Setting
 
 ---
 
+## What to Expect on Your Computer
+
+Your computer does all the work, not a server in the cloud. Your voice stays private and there is nothing to pay for, but speed depends on your hardware. Speech is transcribed in the background while you talk, so long dictations don't add up to a long wait: after you stop, only the last stretch is left to process.
+
+| Your computer | What it's like |
+| --- | --- |
+| **Dedicated graphics card (Windows)** | Text appears almost immediately |
+| **No graphics card, fast recent processor** | Usually a short pause, around a second |
+| **Older or low-power laptop** | A longer pause. Try **Parakeet v2** first, then **Whisper Base** |
+| **Mac** | Runs on the processor. Not yet tested on real Macs for this version |
+
+For reference, on a high-end desktop (Intel i9-14900K, NVIDIA RTX 5090), the typical wait after stopping with Parakeet Unified was about 0.15 seconds on the graphics card. On the processor alone it was about 0.6 seconds with 8 threads and 1.3 seconds with 4. Expect slower results on most laptops.
+
+- **Choosing GPU or CPU:** **Settings → Models → Hardware Acceleration** is set to **Auto**, which uses your graphics card when it can and the processor otherwise. The badge next to it shows which one is in use. If dictation feels slow on a laptop with built-in graphics, try switching to **CPU**. The graphics card changes the speed, not the choice of models.
+- **Whisper models run on the processor**, even if you have a graphics card.
+- **The first dictation after launch can be slower** while the model loads.
+- **Accuracy:** expect an occasional wrong word, especially with names, jargon, background noise or a distant microphone. Add words it keeps missing in **Settings → Vocabulary**.
+- **No AI rewriting:** Clean and Prompt modes follow fixed rules. They tidy up your words but don't rewrite them the way a cloud AI service can.
+- **Can I use a cloud service or my own API key?** No. Centaur Voice is offline by design and has no cloud option.
+
+---
+
 ## Building From Source
 
 ### Prerequisites
@@ -159,3 +181,5 @@ Speech models are downloaded directly on demand by the user from Hugging Face (n
 ## License
 
 MIT — see [`LICENSE`](./LICENSE).
+
+Centaur Voice is an independent project. It is not affiliated with or endorsed by Superwhisper, Wispr Flow, NVIDIA, OpenAI, or any other company mentioned here.
