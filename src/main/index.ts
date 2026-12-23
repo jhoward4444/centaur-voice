@@ -32,6 +32,7 @@ import type {
 } from '../shared/voice-types.js';
 import { getVoiceModelDef } from '../engine/voice-models.js';
 import { AsrBridge } from './asr-bridge.js';
+import { pasteText, tryWriteClipboard } from './paste-text.js';
 import { PillWindowController } from './pill-window.js';
 import { createPlatformAdapter } from './platform/index.js';
 import { verifyWin32Koffi } from './platform/win32.js';
@@ -518,26 +519,14 @@ if (gotSingleInstanceLock) {
         let reason: string | null = null;
 
         if (prefs.autoPaste) {
-          const previousClipboard = !prefs.keepClipboardCopy ? clipboard.readText() : null;
-          clipboard.writeText(textToPaste);
-          const pasteRes = await platformAdapter.pasteClipboardIntoActiveApp();
+          const pasteRes = await pasteText(clipboard, platformAdapter, textToPaste, {
+            restorePrevious: !prefs.keepClipboardCopy,
+          });
           pastedExternally = pasteRes.pasted;
           accessibilityGranted = pasteRes.accessibilityGranted;
           reason = pasteRes.reason ?? null;
-
-          if (pastedExternally && !prefs.keepClipboardCopy && previousClipboard !== null) {
-            setTimeout(() => {
-              try {
-                if (clipboard.readText() === textToPaste) {
-                  clipboard.writeText(previousClipboard);
-                }
-              } catch {
-                // Ignore clipboard restore failures
-              }
-            }, 180);
-          }
         } else if (prefs.keepClipboardCopy) {
-          clipboard.writeText(text);
+          await tryWriteClipboard(clipboard, text);
         }
 
         const nextHistory = historyStore.add({
@@ -573,8 +562,7 @@ if (gotSingleInstanceLock) {
 
     ipcMain.handle(IPC.PILL_PASTE_TEXT, async (_ev, text: string): Promise<OsPasteResult> => {
       const textToPaste = /\s$/.test(text) ? text : `${text} `;
-      clipboard.writeText(textToPaste);
-      const res = await platformAdapter.pasteClipboardIntoActiveApp();
+      const res = await pasteText(clipboard, platformAdapter, textToPaste, { restorePrevious: false });
       if (res.pasted) {
         heldText = null;
         errorMessage = null;
@@ -583,15 +571,15 @@ if (gotSingleInstanceLock) {
         broadcastAll();
       }
       return {
-        clipboardUpdated: true,
+        clipboardUpdated: res.clipboardUpdated,
         pastedExternally: res.pasted,
         accessibilityGranted: res.accessibilityGranted,
         reason: res.reason,
       };
     });
 
-    ipcMain.handle(IPC.PILL_COPY_TEXT, (_ev, text: string) => {
-      clipboard.writeText(text);
+    ipcMain.handle(IPC.PILL_COPY_TEXT, async (_ev, text: string) => {
+      await clipboard.writeText(text);
     });
 
     ipcMain.handle(IPC.PILL_DISMISS_HELD, () => {
@@ -761,8 +749,8 @@ if (gotSingleInstanceLock) {
       settingsWin.pushHistory(next);
     });
 
-    ipcMain.handle(IPC.SETTINGS_COPY_TEXT, (_ev, text: string) => {
-      clipboard.writeText(text);
+    ipcMain.handle(IPC.SETTINGS_COPY_TEXT, async (_ev, text: string) => {
+      await clipboard.writeText(text);
     });
 
     ipcMain.handle(IPC.SETTINGS_REQUEST_ACCESSIBILITY, () => {

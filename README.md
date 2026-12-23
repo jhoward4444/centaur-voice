@@ -52,7 +52,7 @@ Grab the latest installer from **[GitHub Releases](https://github.com/jhoward444
 - **Windows (x64):** Download `Centaur-Voice-Setup-*.exe` and run the installer.
   - *SmartScreen note:* Because the open-source installer is currently unsigned, Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** to install.
   - *Tray visibility:* On Windows 11, Centaur Voice sets `IsPromoted = 1` once on its own `NotifyIconSettings` registry key so the tray icon stays visible in the bottom-right corner (respecting your choice if you later hide it in Windows Taskbar settings).
-- **macOS:**
+- **macOS 13 Ventura or later:**
   - **Apple Silicon (M1/M2/M3/M4):** Download `Centaur-Voice-*-arm64.dmg`
   - **Intel Mac:** Download `Centaur-Voice-*-x64.dmg`
   - Drag **Centaur Voice** into **Applications** and launch it.
