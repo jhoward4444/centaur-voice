@@ -80,6 +80,13 @@ export interface VoiceTranscribeParams {
   computeDevice?: VoiceComputeDevice;
 }
 
+/** A word (Parakeet) or phrase (Whisper) with its position inside the transcribed clip. */
+export interface VoiceTextSegment {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface VoiceTranscribeResult {
   rawText: string;
   text: string;
@@ -88,6 +95,8 @@ export interface VoiceTranscribeResult {
   modelId: VoiceModelId;
   mode: VoiceDictationMode;
   activeBackend: string;
+  /** Absent for models that cannot report timestamps (Moonshine). */
+  segments?: VoiceTextSegment[];
 }
 
 export interface VoiceHistoryEntry {
@@ -120,6 +129,8 @@ export interface VoicePreferences {
   playSoundCues: boolean;
   toggleShortcut: string;
   pushToTalkShortcut: string;
+  /** Discards the recording. Only held globally while recording. */
+  cancelShortcut: string;
   pillIdleStyle: VoicePillIdleStyle;
   pillSurface: VoicePillSurface;
   pillAnchor: PillAnchor | null;

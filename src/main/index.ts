@@ -279,7 +279,7 @@ if (gotSingleInstanceLock) {
 
     function broadcastAll(): void {
       const prefs = prefsStore.get();
-      shortcuts.setEscapeCancelActive(recordingState === 'recording');
+      shortcuts.setCancelActive(recordingState === 'recording');
       pillWin.updateState({
         recordingState,
         heldText,
@@ -643,8 +643,12 @@ if (gotSingleInstanceLock) {
         }
       }
 
-      if (patch.toggleShortcut !== undefined || patch.pushToTalkShortcut !== undefined) {
-        shortcuts.apply(next.toggleShortcut, next.pushToTalkShortcut);
+      if (
+        patch.toggleShortcut !== undefined ||
+        patch.pushToTalkShortcut !== undefined ||
+        patch.cancelShortcut !== undefined
+      ) {
+        shortcuts.apply(next.toggleShortcut, next.pushToTalkShortcut, next.cancelShortcut);
       }
 
       if (patch.pillAnchor !== undefined) {
@@ -905,7 +909,16 @@ if (gotSingleInstanceLock) {
       modelsSnapshot,
     });
 
-    shortcuts.apply(prefs.toggleShortcut, prefs.pushToTalkShortcut);
+    shortcuts.apply(prefs.toggleShortcut, prefs.pushToTalkShortcut, prefs.cancelShortcut);
+
+    // Load the model now so the first dictation after launch is as fast as the rest.
+    void asrBridge
+      .warmupModel(prefs.selectedModelId, prefs.computeDevice)
+      .then((snap) => {
+        modelsSnapshot = snap;
+        broadcastAll();
+      })
+      .catch(() => {});
 
     app.on('second-instance', () => {
       if (!isQuitting) {

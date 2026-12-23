@@ -27,6 +27,7 @@ export const DEFAULT_PREFERENCES: VoicePreferences = {
   playSoundCues: false,
   toggleShortcut: 'Alt+Space',
   pushToTalkShortcut: 'Ctrl+Shift+Space',
+  cancelShortcut: 'Escape',
   pillIdleStyle: 'hairline',
   pillSurface: 'obsidian',
   pillAnchor: null,
@@ -99,6 +100,7 @@ export function sanitizePreferences(raw: unknown, base: VoicePreferences = DEFAU
     toggleShortcut: typeof obj.toggleShortcut === 'string' ? obj.toggleShortcut.trim() : base.toggleShortcut,
     pushToTalkShortcut:
       typeof obj.pushToTalkShortcut === 'string' ? obj.pushToTalkShortcut.trim() : base.pushToTalkShortcut,
+    cancelShortcut: typeof obj.cancelShortcut === 'string' ? obj.cancelShortcut.trim() : base.cancelShortcut,
     pillIdleStyle: isPillIdleStyle(obj.pillIdleStyle) ? obj.pillIdleStyle : base.pillIdleStyle,
     pillSurface: isPillSurface(obj.pillSurface) ? obj.pillSurface : base.pillSurface,
     pillAnchor: obj.pillAnchor === null ? null : obj.pillAnchor !== undefined ? sanitizeAnchor(obj.pillAnchor) : base.pillAnchor,

@@ -92,6 +92,22 @@ describe('voice-postprocess', () => {
       expect(result).toBe('Check Parakeet latency. Report results.');
     });
 
+    it.each([
+      ['I had had enough of it', 'I had had enough of it.'],
+      ['he said that that was very very good', 'He said that that was very very good.'],
+      ['if it it\'s broken', "If it it's broken."],
+      ['the, the thing I I want', 'The thing I want.'],
+      ['add a new line item to the invoice', 'Add a new line item to the invoice.'],
+      ['the ER doctor called', 'The ER doctor called.'],
+      ['do the entire prompt, um. Is that it', 'Do the entire prompt. Is that it.'],
+      ['Um. So I think, uh, yes', 'So I think, yes.'],
+      ['that is it. (dramatic music) [ Cheers and applause ] Meanwhile', 'That is it. Meanwhile.'],
+      ['I stopped there,', 'I stopped there.'],
+      ['edit the .env file and wait ... then go', 'Edit the .env file and wait ... Then go.'],
+    ])('keeps real words and tidy punctuation: %s', (input, expected) => {
+      expect(postprocessVoiceTranscript(input, 'clean')).toBe(expected);
+    });
+
     it('returns empty string when input contains only blank markers', () => {
       expect(postprocessVoiceTranscript('[BLANK_AUDIO] (music) ♪', 'clean')).toBe('');
       expect(postprocessVoiceTranscript('   ', 'raw')).toBe('');

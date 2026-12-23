@@ -1,6 +1,6 @@
 {
   "name": "centaur-voice",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Standalone 100% offline desktop voice dictation for Windows and macOS",
   "author": "Josh Howard",
@@ -34,6 +34,7 @@
     "build:electron": "node scripts/build-electron.mjs",
     "build": "npm run build:renderer && npm run build:electron",
     "dev": "node scripts/dev.mjs",
+    "bench:accuracy": "esbuild scripts/bench-accuracy.ts --bundle --platform=node --format=esm --packages=external --outfile=out/bench-accuracy.mjs --log-level=error && node out/bench-accuracy.mjs",
     "verify:visuals": "npm run build && node scripts/verify-visuals.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64",
     "package:mac": "npm run build && electron-builder --mac dmg --arm64 --x64",

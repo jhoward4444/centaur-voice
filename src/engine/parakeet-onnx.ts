@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import type { VoiceTextSegment } from '../shared/voice-types.js';
 import type { AsrCallable } from './voice-engine.js';
 import { extractLogMelFeatures } from './parakeet-mel.js';
 
@@ -17,7 +18,7 @@ export { extractLogMelFeatures };
 const BLANK_TOKENS = new Set(['<blk>', '<blank>', '<pad>', '']);
 const MAX_TOKENS_PER_STEP = 10;
 
-function loadVocab(modelDir: string, files: string[]): { vocab: string[]; blankId: number } {
+export function loadVocab(modelDir: string, files: string[]): { vocab: string[]; blankId: number } {
   const vocabPath = files.find((f) => /vocab.*\.txt$/i.test(f) || /tokens\.txt$/i.test(f));
   if (!vocabPath) return { vocab: [], blankId: 0 };
   const rawLines = fs.readFileSync(path.join(modelDir, vocabPath), 'utf8').split(/\r?\n/).filter((l) => l.length > 0);
@@ -26,7 +27,9 @@ function loadVocab(modelDir: string, files: string[]): { vocab: string[]; blankI
     const m = line.match(/^(.+)\s+(\d+)$/);
     if (m) vocab[Number(m[2])] = m[1]!; else vocab.push(line);
   }
-  const blankIdx = vocab.findIndex((t) => BLANK_TOKENS.has(t ?? ''));
+  // v3's vocabulary also has an unrelated <pad> near the start, so look for the real blank by name first.
+  let blankIdx = vocab.findIndex((t) => t === '<blk>' || t === '<blank>');
+  if (blankIdx < 0) blankIdx = vocab.findIndex((t) => BLANK_TOKENS.has(t ?? ''));
   return { vocab, blankId: blankIdx >= 0 ? blankIdx : Math.max(0, vocab.length - 1) };
 }
 
@@ -57,10 +60,38 @@ function joinTokens(tokens: readonly string[]): string {
   return tokens.join('').replace(/▁/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const ENCODER_FRAME_MS = 80;
+/** 30s of 10ms mel frames; live passes are capped at 28s so they always fit. */
+const FIXED_MEL_FRAMES = 3_000;
+
+/** Zero-pads [1, bins, frames] features. The true length is passed separately, so output is unaffected. */
+function padFeatures(data: Float32Array, bins: number, frames: number, target: number): Float32Array {
+  const out = new Float32Array(bins * target);
+  for (let b = 0; b < bins; b += 1) out.set(data.subarray(b * frames, (b + 1) * frames), b * target);
+  return out;
+}
+
+function tokensToWords(tokens: readonly string[], frames: readonly number[]): VoiceTextSegment[] {
+  const words: VoiceTextSegment[] = [];
+  tokens.forEach((token, i) => {
+    const atMs = frames[i]! * ENCODER_FRAME_MS;
+    const current = words[words.length - 1];
+    if (!current || token.startsWith('▁')) {
+      words.push({ text: token.replace(/▁/g, ''), startMs: atMs, endMs: atMs });
+    } else {
+      current.text += token;
+      current.endMs = atMs;
+    }
+  });
+  return words.filter((w) => w.text.length > 0);
+}
+
 /** Loads `onnxruntime-node` Parakeet TDT/CTC sessions with optional `nemo128.onnx` preprocessor. */
 export async function loadParakeetOnnxSession(
   modelDir: string,
   sessionOptions?: import('onnxruntime-node').InferenceSession.SessionOptions,
+  /** DirectML recompiles the graph (~450ms) for every new input length, so give it only one. */
+  fixedInputLength = false,
 ): Promise<AsrCallable> {
   const ort = await import('onnxruntime-node');
   const files = fs.readdirSync(modelDir);
@@ -108,6 +139,12 @@ export async function loadParakeetOnnxSession(
       lenTensor = new ort.Tensor('int64', BigInt64Array.from([BigInt(mel.frames)]), [1]);
     }
 
+    const [, bins = melBins, frames = 0] = featTensor.dims;
+    if (fixedInputLength && frames < FIXED_MEL_FRAMES) {
+      const padded = padFeatures(featTensor.data as Float32Array, bins, frames, FIXED_MEL_FRAMES);
+      featTensor = new ort.Tensor('float32', padded, [1, bins, FIXED_MEL_FRAMES]);
+    }
+
     const feeds: Record<string, import('onnxruntime-node').Tensor> = {
       [encoder.inputNames[0] ?? 'audio_signal']: featTensor,
     };
@@ -136,6 +173,7 @@ export async function loadParakeetOnnxSession(
     let cachedNextS1: import('onnxruntime-node').Tensor | null = null;
     let cachedNextS2: import('onnxruntime-node').Tensor | null = null;
     const tokens: string[] = [];
+    const tokenFrames: number[] = [];
 
     for (let t = 0, emitted = 0; t < validFrames; ) {
       for (let d = 0; d < encDim; d += 1) frameVec[d] = encData[d * encFrames + t] ?? 0;
@@ -182,7 +220,7 @@ export async function loadParakeetOnnxSession(
       const dur = logits.length > vocab.length ? argmaxRange(logits, vocab.length, logits.length - vocab.length) : 1;
       if (tokId !== blankId) {
         const tok = vocab[tokId] ?? '';
-        if (!BLANK_TOKENS.has(tok)) tokens.push(tok);
+        if (!BLANK_TOKENS.has(tok)) { tokens.push(tok); tokenFrames.push(t); }
         lastTok = tokId;
         if (nextS1) s1 = nextS1;
         if (nextS2) s2 = nextS2;
@@ -192,7 +230,7 @@ export async function loadParakeetOnnxSession(
       else if (tokId === blankId) { t += 1; emitted = 0; }
       else if (++emitted >= MAX_TOKENS_PER_STEP) { t += 1; emitted = 0; }
     }
-    return { text: joinTokens(tokens) };
+    return { text: joinTokens(tokens), segments: tokensToWords(tokens, tokenFrames) };
   };
 
   fn.dispose = async () => {

@@ -116,7 +116,7 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet TDT 0.6B v2 — 630 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
    - **Hardware Acceleration Selector:** Compact segmented control (`Auto`, `GPU`, `CPU`) showing the live active execution provider badge (e.g., `CUDA`, `DirectML`, `Apple Silicon CPU (8 threads)`).
    - **Model Catalog List:** Clean flat rows for every model in `models-catalog.json` (+ any user-added custom models):
-     - Title, `Recommended` subtle pill (only on Parakeet v2), language tag (`English`, `25 Languages`, `99 Languages`), quantization tag (`INT8`), size (`630 MB`), and concise 1-line description + subtle speed/accuracy dots.
+     - Title, `Recommended` subtle pill (only on Parakeet v2), language tag (`English`, `25 Languages`), quantization tag (`INT8`), size (`630 MB`), and concise 1-line description + subtle speed/accuracy dots.
      - **Not Installed:** Crisp `Download` button.
      - **Downloading:** Inline progress bar (`48% · 302 / 630 MB`) + `Cancel` button (aborts stream & cleans `.part` file).
      - **Installed:** `Active` badge (or `Use` button if not currently selected) + quiet `Remove` button (with inline `Confirm` / `Cancel` guard; if removing the active model, automatically falls back to another installed model).

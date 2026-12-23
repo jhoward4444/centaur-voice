@@ -34,7 +34,7 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 
 - **100% Local & Private:** All speech recognition runs on-device via ONNX Runtime (`Parakeet TDT`) and Transformers.js (`Whisper`, `Moonshine`). Network is only used when you explicitly download a model from Hugging Face.
 - **Zero Focus Stealing:** The floating pill (`focusable: false`) sits above your apps without stealing focus from your editor, browser, or terminal.
-- **Global Shortcuts & Push-to-Talk:** Toggle recording with `Alt+Space` (`Option+Space` on macOS), hold a Push-to-Talk shortcut, or press `Escape` anywhere to cancel an active recording.
+- **Global Shortcuts & Push-to-Talk:** Toggle recording with `Alt+Space` (`Option+Space` on macOS), hold a Push-to-Talk shortcut, or press `Escape` to cancel an active recording. All three can be changed in **Settings → Shortcuts**.
 - **Instant Auto-Paste:** Pastes directly into your active app (`<1ms` Win32 `SendInput` on Windows, Accessibility `Cmd+V` on macOS) and optionally restores your previous clipboard.
 - **Offline Post-Processing Modes:**
   - **Clean:** Removes filler words, applies punctuation, and capitalizes sentences.
@@ -65,7 +65,7 @@ Grab the latest installer from **[GitHub Releases](https://github.com/jhoward444
 
 1. Launch **Centaur Voice** — you'll see its icon in the System Tray / Menu Bar and the minimal floating pill on screen.
 2. Open **Settings → Models** (click the tray icon or hover the pill and click the gear icon) and download a speech model.
-3. Click into any text field, press **`Alt+Space`** (`Option+Space` on macOS), speak, and press **`Alt+Space`** again to transcribe and paste. Press **`Escape`** anytime while recording to cancel.
+3. Click into any text field, press **`Alt+Space`** (`Option+Space` on macOS), speak, and press **`Alt+Space`** again to transcribe and paste. Press **`Escape`** while recording to cancel (you can change this key in **Settings → Shortcuts**).
 
 ---
 
@@ -81,7 +81,7 @@ Models are downloaded on demand to your local app data folder and can be switche
 | **Whisper Small** | ~460 MB | English | Structured prose and longer dictation |
 | **Parakeet v2** *(Recommended)* | ~630 MB | English | Best balance of speed and high accuracy on modern CPUs & GPUs (16 GB+ RAM recommended) |
 | **Parakeet v3** | ~650 MB | 25 EU Languages | Fast multilingual European dictation |
-| **Whisper Large v3 Turbo** | ~820 MB | 99 Languages | Maximum language coverage & technical jargon (best with GPU) |
+| **Whisper Large v3 Turbo** | ~820 MB | English | Technical jargon on fast CPUs |
 
 You can also register custom Hugging Face ONNX/Whisper repositories in **Settings → Models → + Add Custom Model**.
 

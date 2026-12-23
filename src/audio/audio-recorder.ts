@@ -6,9 +6,7 @@
 
 import {
   acquirePreferredMicStream,
-  floatToInt16,
   formatMicError,
-  int16ToBase64,
   listAudioInputDevices,
   resampleTo16kFloat,
   type AudioInputOption,
@@ -16,12 +14,12 @@ import {
 
 export { formatMicError, listAudioInputDevices, type AudioInputOption };
 
+/** Keep listening briefly after Stop so a word that is still trailing off is not clipped. */
+const STOP_TAIL_MS = 250;
+
 export interface RecordedAudioResult {
-  audioPcm16Base64: string;
-  sampleRate: number;
-  durationMs: number;
-  rms: number;
-  peak: number;
+  /** 16 kHz mono. */
+  samples: Float32Array;
 }
 
 export interface RecorderStartOptions {
@@ -39,7 +37,6 @@ export class VoiceAudioRecorder {
   private levelTimer: ReturnType<typeof setInterval> | null = null;
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
   private chunks: Float32Array[] = [];
-  private startedAt = 0;
   private runToken = 0;
 
   async start(
@@ -65,7 +62,6 @@ export class VoiceAudioRecorder {
 
     this.stream = stream;
     this.chunks = [];
-    this.startedAt = Date.now();
     const workletUrl = opts?.workletUrl ?? './voice-capture-worklet.js';
     await this.attachAudioGraph(token, onLevels, workletUrl, opts?.onFloat16kFrame);
 
@@ -99,10 +95,9 @@ export class VoiceAudioRecorder {
     this.analyser.fftSize = 64;
     const rate = ctx.sampleRate || 16_000;
     const onSamples = (copy: Float32Array): void => {
-      this.chunks.push(copy);
-      if (onFloat16kFrame) {
-        onFloat16kFrame(resampleTo16kFloat([copy], rate));
-      }
+      const frame = resampleTo16kFloat([copy], rate);
+      this.chunks.push(frame);
+      onFloat16kFrame?.(frame);
     };
 
     let node: AudioNode | null = null;
@@ -149,28 +144,13 @@ export class VoiceAudioRecorder {
   }
 
   async stop(): Promise<RecordedAudioResult> {
-    this.runToken += 1;
-    const rate = this.ctx?.sampleRate ?? 16_000;
-    const durationMs = Math.max(0, Date.now() - this.startedAt);
-    const captured = this.chunks;
+    const token = ++this.runToken;
+    await new Promise((resolve) => setTimeout(resolve, STOP_TAIL_MS));
+    if (token !== this.runToken) throw new Error('voice-dictation-cancelled');
+    const samples = resampleTo16kFloat(this.chunks, 16_000);
     await this.cleanup();
-    const pcm16 = floatToInt16(resampleTo16kFloat(captured, rate));
-    if (pcm16.length < 1600) throw new Error('Recording too short — hold slightly longer and speak clearly.');
-    let sumSq = 0;
-    let peak = 0;
-    for (let i = 0; i < pcm16.length; i += 1) {
-      const v = pcm16[i]! / 32768;
-      const abs = v < 0 ? -v : v;
-      if (abs > peak) peak = abs;
-      sumSq += v * v;
-    }
-    return {
-      audioPcm16Base64: int16ToBase64(pcm16),
-      sampleRate: 16_000,
-      durationMs,
-      rms: Math.sqrt(sumSq / pcm16.length),
-      peak,
-    };
+    if (samples.length < 1600) throw new Error('Recording too short — hold slightly longer and speak clearly.');
+    return { samples };
   }
 
   cancel(): void {

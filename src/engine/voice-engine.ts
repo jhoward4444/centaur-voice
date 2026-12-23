@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import type {
   VoiceComputeDevice,
   VoiceModelId,
+  VoiceTextSegment,
   VoiceTranscribeParams,
   VoiceTranscribeResult,
 } from '../shared/voice-types.js';
@@ -32,7 +33,36 @@ import { isWhisperSilenceHallucination, postprocessVoiceTranscript } from './voi
 export type AsrCallable = (
   audio: Float32Array,
   opts?: Record<string, unknown>,
-) => Promise<{ text?: string } | Array<{ text?: string }>>;
+) => Promise<AsrOutput | AsrOutput[]>;
+
+export interface AsrOutput {
+  text?: string;
+  /** Parakeet word timings. */
+  segments?: VoiceTextSegment[];
+  /** Transformers.js Whisper phrase timings, in seconds. */
+  chunks?: Array<{ text: string; timestamp: [number, number | null] }>;
+}
+
+const ENERGY_WINDOW_SAMPLES = 4_800;
+
+/** Loudest 300ms. Why not whole-clip RMS: one quiet word in a long pause would average out to "silence". */
+export function loudestWindowRms(samples: Float32Array): number {
+  let best = 0;
+  for (let i = 0; i < samples.length; i += ENERGY_WINDOW_SAMPLES) {
+    best = Math.max(best, measureAudioEnergy(samples.subarray(i, i + ENERGY_WINDOW_SAMPLES)).rms);
+  }
+  return best;
+}
+
+function toSegments(output: AsrOutput | undefined, durationMs: number): VoiceTextSegment[] | undefined {
+  if (output?.segments?.length) return output.segments;
+  if (!output?.chunks?.length) return undefined;
+  return output.chunks.map((c) => ({
+    text: c.text.trim(),
+    startMs: Math.round(c.timestamp[0] * 1000),
+    endMs: c.timestamp[1] === null ? durationMs : Math.round(c.timestamp[1] * 1000),
+  }));
+}
 
 const MAX_PCM_BYTES = 28 * 1024 * 1024;
 const SILENCE_PEAK_THRESHOLD = 0.009;
@@ -169,24 +199,39 @@ export async function transcribeFloat32Audio(
   audio16k: Float32Array,
   modelId: VoiceModelId,
   computeDevice?: VoiceComputeDevice,
-): Promise<{ rawText: string; inferenceMs: number; rms: number; peak: number; durationMs: number; activeBackend: string }> {
+): Promise<{ rawText: string; inferenceMs: number; rms: number; peak: number; durationMs: number; activeBackend: string; segments?: VoiceTextSegment[] }> {
   const durationMs = Math.round((audio16k.length / 16_000) * 1000);
   const { rms, peak } = measureAudioEnergy(audio16k);
-  if (!testRunnerOverride && (durationMs < MIN_SPEECH_DURATION_MS || peak < SILENCE_PEAK_THRESHOLD || rms < SILENCE_RMS_THRESHOLD)) {
+  if (!testRunnerOverride && (durationMs < MIN_SPEECH_DURATION_MS || peak < SILENCE_PEAK_THRESHOLD || loudestWindowRms(audio16k) < SILENCE_RMS_THRESHOLD)) {
     return { rawText: '', inferenceMs: 1, rms, peak, durationMs, activeBackend: activeBackendLabel };
   }
   const started = Date.now();
   const pipe = await loadPipeline(modelId, computeDevice);
-  const inferOpts = modelId.startsWith('whisper') && audio16k.length > 30 * 16_000
-    ? { chunk_length_s: 30, stride_length_s: 5 }
+  const inferOpts = modelId.startsWith('whisper')
+    ? { return_timestamps: true, ...(audio16k.length > 30 * 16_000 ? { chunk_length_s: 30, stride_length_s: 5 } : {}) }
     : undefined;
-  const rawResult = inferOpts ? await pipe(audio16k, inferOpts) : await pipe(audio16k);
+  let rawResult = inferOpts ? await pipe(audio16k, inferOpts) : await pipe(audio16k);
+  let output = Array.isArray(rawResult) ? rawResult[0] : rawResult;
+  if (inferOpts && !output?.text?.trim()) {
+    // Whisper's timestamp mode occasionally gives up on perfectly audible speech; plain mode does not.
+    const { return_timestamps: _timestamps, ...plainOpts } = inferOpts;
+    rawResult = await pipe(audio16k, plainOpts);
+    output = Array.isArray(rawResult) ? rawResult[0] : rawResult;
+  }
   const inferenceMs = Math.max(1, Date.now() - started);
-  const rawText = ((Array.isArray(rawResult) ? rawResult[0]?.text : rawResult?.text) ?? '').trim();
+  const rawText = (output?.text ?? '').trim();
   if (!testRunnerOverride && isWhisperSilenceHallucination(rawText, rms, durationMs)) {
     return { rawText: '', inferenceMs, rms, peak, durationMs, activeBackend: activeBackendLabel };
   }
-  return { rawText, inferenceMs, rms, peak, durationMs, activeBackend: activeBackendLabel };
+  return {
+    rawText,
+    inferenceMs,
+    rms,
+    peak,
+    durationMs,
+    activeBackend: activeBackendLabel,
+    segments: toSegments(output, durationMs),
+  };
 }
 
 export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promise<VoiceTranscribeResult> {
@@ -194,7 +239,7 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
   const pcm = decodePcm16Base64ToFloat32(params.audioPcm16Base64);
   const sampleRate = Math.min(Math.max(Math.round(params.sampleRate || 16_000), 8_000), 96_000);
   const audio16k = sampleRate === 16_000 ? pcm : resampleLinear(pcm, sampleRate, 16_000);
-  const { rawText, inferenceMs, durationMs, activeBackend } = await transcribeFloat32Audio(
+  const { rawText, inferenceMs, durationMs, activeBackend, segments } = await transcribeFloat32Audio(
     audio16k,
     params.modelId,
     params.computeDevice,
@@ -208,5 +253,6 @@ export async function transcribeVoiceAudio(params: VoiceTranscribeParams): Promi
     modelId: params.modelId,
     mode: params.mode,
     activeBackend,
+    segments,
   };
 }
