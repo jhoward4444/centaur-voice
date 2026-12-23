@@ -8,7 +8,7 @@ It exists as its own completely independent desktop product so the owner can dic
 
 ### Non-Negotiable Product Rules
 1. **Zero Dependency on Centaur, WSL, Ollama, Python, or Cloud APIs:**
-   - Runs 100% natively inside its own Electron desktop process using local ONNX / Transformers.js speech models (`Parakeet TDT 0.6B v2/v3`, `Whisper Large v3 Turbo / Small / Base / Tiny`, `Moonshine Tiny`).
+   - Runs 100% natively inside its own Electron desktop process using local ONNX / Transformers.js speech models (`Parakeet Unified 0.6B`, `Parakeet TDT 0.6B v2`, `Parakeet Ultra 0.6B`, `Whisper Base`).
    - Uses deterministic `<1ms` local post-processing (`Clean`, `Prompt`, `Raw`) + Custom Vocabulary replacements — **zero Ollama, zero external LLM daemon, zero cloud calls**.
 2. **System Tray / Menu Bar Only — Zero Taskbar or Dock Clutter:**
    - **Windows:** `skipTaskbar: true` on ALL windows (both the Floating Pill and the Settings popup). Nothing ever occupies a slot on the Windows bottom taskbar. Lives exclusively in the Windows System Tray (notification area) + Floating Micro-Pill.
@@ -28,7 +28,7 @@ It exists as its own completely independent desktop product so the owner can dic
 The battle-tested speech & audio capture modules have already been extracted cleanly into this repo with zero legacy imports:
 
 - `src/shared/voice-types.ts` — Shared TypeScript types for models, modes, pill states, preferences, history, and OS paste results.
-- `src/engine/models-catalog.json` — Declarative catalog of 7 local speech models (Parakeet v2/v3 INT8, Whisper v3 Turbo/Small/Base/Tiny, Moonshine Tiny) with speed/accuracy metadata.
+- `src/engine/models-catalog.json` — Declarative catalog of 4 offered speech models (Parakeet Unified, Parakeet v2, Parakeet Ultra, Whisper Base), pinned to exact commits + SHA-256, plus `retired` entries shown only while still installed, with speed/accuracy metadata.
 - `src/engine/voice-models.ts` — Model directory resolution (`%LOCALAPPDATA%\CentaurVoice\models` on Windows, `~/Library/Application Support/CentaurVoice/models` on macOS), custom user model extension (`custom-models.json`), streaming HuggingFace downloads with `.part` atomic writes, byte/percent progress callbacks, `AbortSignal` download cancellation, and confined safe deletion.
 - `src/engine/parakeet-onnx.ts` & `src/engine/parakeet-mel.ts` — Native `onnxruntime-node` NeMo Parakeet TDT/CTC decoder.
 - `src/engine/voice-compute.ts` — Hardware acceleration resolver (`auto` / `gpu` / `cpu`) probing CUDA, DirectML, CoreML, and multi-threaded CPU with silent fallback.
@@ -113,10 +113,10 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Pill Resting Style** dropdown (`Hairline (48×8)` [default], `Micro Capsule`, `Always Expanded`, `Hidden Until Recording`) + `Reset Position` button.
    - **Launch at Startup** switch (`app.setLoginItemSettings`).
 2. **Models (Dropdown Switcher + Download Manager + Extensible Catalog)**
-   - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet TDT 0.6B v2 — 630 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
+   - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet Unified — 445 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
    - **Hardware Acceleration Selector:** Compact segmented control (`Auto`, `GPU`, `CPU`) showing the live active execution provider badge (e.g., `CUDA`, `DirectML`, `Apple Silicon CPU (8 threads)`).
    - **Model Catalog List:** Clean flat rows for every model in `models-catalog.json` (+ any user-added custom models):
-     - Title, `Recommended` subtle pill (only on Parakeet v2), language tag (`English`, `25 Languages`), quantization tag (`INT8`), size (`630 MB`), and concise 1-line description + subtle speed/accuracy dots.
+     - Title, `Recommended` subtle pill (only on Parakeet Unified), language tag (`English`, `25 Languages`), quantization tag (`INT8`), size (`445 MB`), and concise 1-line description + subtle speed/accuracy dots.
      - **Not Installed:** Crisp `Download` button.
      - **Downloading:** Inline progress bar (`48% · 302 / 630 MB`) + `Cancel` button (aborts stream & cleans `.part` file).
      - **Installed:** `Active` badge (or `Use` button if not currently selected) + quiet `Remove` button (with inline `Confirm` / `Cancel` guard; if removing the active model, automatically falls back to another installed model).

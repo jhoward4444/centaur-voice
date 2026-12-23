@@ -123,10 +123,10 @@ function fallbackEmptySnapshot(prefs: VoicePreferences): VoiceModelsSnapshot {
 }
 
 function seedScreenshotModelsDir(modelsDir: string): void {
-  const parakeetDir = path.join(modelsDir, 'parakeet-tdt-0.6b-int8');
+  const parakeetDir = path.join(modelsDir, 'parakeet-unified-en-0.6b');
   fs.mkdirSync(parakeetDir, { recursive: true });
-  // Ensure > 100KB so voice-models.ts reports Parakeet v2 as installed.
-  fs.writeFileSync(path.join(parakeetDir, 'encoder-model.int8.onnx'), Buffer.alloc(128 * 1024, 1));
+  // Ensure > 100KB so voice-models.ts reports Parakeet Unified as installed.
+  fs.writeFileSync(path.join(parakeetDir, 'encoder-model.q4.onnx'), Buffer.alloc(128 * 1024, 1));
   fs.writeFileSync(path.join(parakeetDir, 'vocab.txt'), 'a\nb\nc\n', 'utf8');
 }
 
@@ -375,7 +375,7 @@ if (gotSingleInstanceLock) {
       seedScreenshotModelsDir(screenshotModelsDir);
 
       prefsStore.update({
-        selectedModelId: 'parakeet-tdt-0.6b-int8',
+        selectedModelId: 'parakeet-unified-en-0.6b',
         mode: 'clean',
         computeDevice: 'auto',
         pillIdleStyle: 'hairline',
@@ -403,17 +403,17 @@ if (gotSingleInstanceLock) {
         text: 'Refactor the audio worklet buffer so breath pauses transcribe cleanly in the background.',
         rawText: 'refactor the audio worklet buffer so breath pauses transcribe cleanly in the background',
         mode: 'prompt',
-        modelId: 'parakeet-tdt-0.6b-int8',
+        modelId: 'parakeet-unified-en-0.6b',
         durationMs: 4900,
         inferenceMs: 192,
         createdAt: now - 900_000,
         pastedExternally: true,
       });
       historyStore.add({
-        text: 'Let us ship the standalone Centaur Voice release with Parakeet v2 today.',
-        rawText: 'let us ship the standalone centaur voice release with parakeet v2 today',
+        text: 'Let us ship the standalone Centaur Voice release with Parakeet Unified today.',
+        rawText: 'let us ship the standalone centaur voice release with parakeet unified today',
         mode: 'clean',
-        modelId: 'parakeet-tdt-0.6b-int8',
+        modelId: 'parakeet-unified-en-0.6b',
         durationMs: 3400,
         inferenceMs: 145,
         createdAt: now - 120_000,
@@ -847,7 +847,7 @@ if (gotSingleInstanceLock) {
             visualMode: 'held',
             uiState: {
               recordingState: 'idle',
-              heldText: 'Let us ship the standalone Centaur Voice release with Parakeet v2 today.',
+              heldText: 'Let us ship the standalone Centaur Voice release with Parakeet Unified today.',
             },
           },
         ];

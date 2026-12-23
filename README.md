@@ -32,7 +32,7 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 
 ## Features
 
-- **100% Local & Private:** All speech recognition runs on-device via ONNX Runtime (`Parakeet TDT`) and Transformers.js (`Whisper`, `Moonshine`). Network is only used when you explicitly download a model from Hugging Face.
+- **100% Local & Private:** All speech recognition runs on-device via ONNX Runtime (`Parakeet`) and Transformers.js (`Whisper`). Network is only used when you explicitly download a model from Hugging Face.
 - **Zero Focus Stealing:** The floating pill (`focusable: false`) sits above your apps without stealing focus from your editor, browser, or terminal.
 - **Global Shortcuts & Push-to-Talk:** Toggle recording with `Alt+Space` (`Option+Space` on macOS), hold a Push-to-Talk shortcut, or press `Escape` to cancel an active recording. All three can be changed in **Settings → Shortcuts**.
 - **Instant Auto-Paste:** Pastes directly into your active app (`<1ms` Win32 `SendInput` on Windows, Accessibility `Cmd+V` on macOS) and optionally restores your previous clipboard.
@@ -75,13 +75,12 @@ Models are downloaded on demand to your local app data folder and can be switche
 
 | Model | Download | Languages | Best For |
 | --- | --- | --- | --- |
-| **Moonshine Tiny** | ~65 MB | English | Older / low-RAM laptops, ultra-fast short phrases |
-| **Whisper Tiny** | ~75 MB | English | Low-RAM laptops and quick notes |
-| **Whisper Base** | ~140 MB | English | Lightweight everyday dictation on modest CPUs |
-| **Whisper Small** | ~460 MB | English | Structured prose and longer dictation |
-| **Parakeet v2** *(Recommended)* | ~630 MB | English | Best balance of speed and high accuracy on modern CPUs & GPUs (16 GB+ RAM recommended) |
-| **Parakeet v3** | ~650 MB | 25 EU Languages | Fast multilingual European dictation |
-| **Whisper Large v3 Turbo** | ~820 MB | English | Technical jargon on fast CPUs |
+| **Parakeet Unified** *(Recommended)* | ~445 MB | English | Best accuracy and punctuation we measured; fast on graphics cards and modern CPUs |
+| **Parakeet v2** | ~660 MB | English | Fastest choice without a supported graphics card |
+| **Parakeet Ultra** | ~730 MB | 25 EU Languages | Multilingual European dictation |
+| **Whisper Base** | ~140 MB | English | Small download for older computers; noticeably less accurate |
+
+Downloads are pinned to the exact files tested with each release and verified after downloading. Models from earlier versions (Parakeet v3, Moonshine, other Whisper sizes) keep working if you already have them.
 
 You can also register custom Hugging Face ONNX/Whisper repositories in **Settings → Models → + Add Custom Model**.
 
@@ -150,9 +149,10 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 
 Speech models are downloaded directly on demand by the user from Hugging Face (no weights are bundled in this repository):
 
-- **Parakeet TDT v2 & v3** — NVIDIA ([CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)), ONNX conversions by [istupakov](https://huggingface.co/istupakov)
+- **Parakeet Unified** — NVIDIA ([NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)), ONNX conversion by [mrfakename](https://huggingface.co/mrfakename)
+- **Parakeet TDT v2** — NVIDIA ([CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)), ONNX conversion by [istupakov](https://huggingface.co/istupakov)
+- **Parakeet Ultra** — [Moondream](https://huggingface.co/moondream/parakeet-ultra), based on NVIDIA Parakeet TDT v3 ([CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)), ONNX conversion by [Masterx](https://huggingface.co/Masterx) / [drakulavich](https://huggingface.co/drakulavich)
 - **Whisper** — OpenAI ([MIT](https://github.com/openai/whisper/blob/main/LICENSE)), ONNX conversions by [onnx-community](https://huggingface.co/onnx-community)
-- **Moonshine** — Useful Sensors ([MIT](https://github.com/usefulsensors/moonshine/blob/main/LICENSE)), ONNX conversions by [onnx-community](https://huggingface.co/onnx-community)
 
 ---
 

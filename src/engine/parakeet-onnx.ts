@@ -15,7 +15,8 @@ import { extractLogMelFeatures } from './parakeet-mel.js';
 
 export { extractLogMelFeatures };
 
-const BLANK_TOKENS = new Set(['<blk>', '<blank>', '<pad>', '']);
+/** `<unk>` stands for a letter the model cannot spell (e.g. the "ç" in Provençal); it must never reach the user. */
+const SKIPPED_TOKENS = new Set(['<blk>', '<blank>', '<pad>', '<unk>', '']);
 const MAX_TOKENS_PER_STEP = 10;
 
 export function loadVocab(modelDir: string, files: string[]): { vocab: string[]; blankId: number } {
@@ -29,7 +30,7 @@ export function loadVocab(modelDir: string, files: string[]): { vocab: string[];
   }
   // v3's vocabulary also has an unrelated <pad> near the start, so look for the real blank by name first.
   let blankIdx = vocab.findIndex((t) => t === '<blk>' || t === '<blank>');
-  if (blankIdx < 0) blankIdx = vocab.findIndex((t) => BLANK_TOKENS.has(t ?? ''));
+  if (blankIdx < 0) blankIdx = vocab.findIndex((t) => t !== '<unk>' && SKIPPED_TOKENS.has(t ?? ''));
   return { vocab, blankId: blankIdx >= 0 ? blankIdx : Math.max(0, vocab.length - 1) };
 }
 
@@ -44,7 +45,7 @@ function decodeCtcLogits(data: ArrayLike<number>, dims: readonly number[], vocab
       const score = Number(data[vocabFirst ? v * frames + t : t * classes + v] ?? -Infinity);
       if (score > bestScore) { bestScore = score; best = v; }
     }
-    if (best !== blankId && best !== prev) { const tok = vocab[best] ?? ''; if (!BLANK_TOKENS.has(tok)) words.push(tok); }
+    if (best !== blankId && best !== prev) { const tok = vocab[best] ?? ''; if (!SKIPPED_TOKENS.has(tok)) words.push(tok); }
     prev = best;
   }
   return words.join('').replace(/▁/g, ' ').replace(/\s+/g, ' ').trim();
@@ -217,10 +218,11 @@ export async function loadParakeetOnnxSession(
       }
 
       const tokId = argmaxRange(logits, 0, Math.min(vocab.length, logits.length));
-      const dur = logits.length > vocab.length ? argmaxRange(logits, vocab.length, logits.length - vocab.length) : 1;
+      // TDT models also predict how far to jump. Plain RNN-T (Parakeet Unified) stays on a frame until it says blank.
+      const dur = logits.length > vocab.length ? argmaxRange(logits, vocab.length, logits.length - vocab.length) : 0;
       if (tokId !== blankId) {
         const tok = vocab[tokId] ?? '';
-        if (!BLANK_TOKENS.has(tok)) { tokens.push(tok); tokenFrames.push(t); }
+        if (!SKIPPED_TOKENS.has(tok)) { tokens.push(tok); tokenFrames.push(t); }
         lastTok = tokId;
         if (nextS1) s1 = nextS1;
         if (nextS2) s2 = nextS2;

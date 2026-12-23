@@ -16,7 +16,7 @@ import type {
 } from '../../shared/voice-types.js';
 
 export const DEFAULT_PREFERENCES: VoicePreferences = {
-  selectedModelId: 'parakeet-tdt-0.6b-int8',
+  selectedModelId: 'parakeet-unified-en-0.6b',
   mode: 'clean',
   computeDevice: 'auto',
   selectedMicDeviceId: 'default',

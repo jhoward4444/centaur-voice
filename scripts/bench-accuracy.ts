@@ -1,7 +1,8 @@
 // ============================================================
 // MODULE: scripts/bench-accuracy
 // Purpose: Repeatable speech accuracy check through the app's real engine and live queue.
-// Usage: npm run bench:accuracy -- [--models=id,id] [--clips=24] [--device=auto|cpu|gpu] [--models-dir=path]
+// Usage: npm run bench:accuracy -- [--models=id,id] [--clips=24] [--device=auto|cpu|gpu] [--models-dir=path] [--speech-dir=path] [--dump=path]
+// `--speech-dir` uses your own `0.pcm` (16 kHz mono PCM16) + `0.txt` pairs; `--dump` saves each model's text for comparison.
 // Needs ffmpeg on PATH. Downloads public test speech (distil-whisper/meanwhile) into out/bench.
 // ============================================================
 
@@ -21,10 +22,17 @@ process.env.CENTAUR_VOICE_CPU_THREADS ??= '4';
 
 const RATE = 16_000;
 const FRAME = 683;
+// npm on Windows mangles options whose path has a space; ignoring those once ran this against the wrong models.
+for (const a of process.argv.slice(2)) {
+  if (!/^--(models|clips|device|models-dir|speech-dir|dump)=/.test(a)) {
+    throw new Error(`Unknown option ${a}. For paths with spaces run: node out/bench-accuracy.mjs <options>`);
+  }
+}
 const arg = (name: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 
-const dataDir = path.resolve('out/bench');
+const dataDir = path.resolve(arg('speech-dir', 'out/bench'));
+const dumpDir = arg('dump', '');
 const clipCount = Number(arg('clips', '24'));
 const device = arg('device', 'auto') as VoiceComputeDevice;
 const modelsDir = arg('models-dir', '');
@@ -129,19 +137,28 @@ const longText = clips.map((c) => c.text).join(' ');
 
 for (const modelId of arg('models', 'parakeet-tdt-0.6b-int8').split(',')) {
   try {
-    if (!findVoiceModelDir(modelId)) await downloadVoiceModelWithProgress(modelId);
+    if (!findVoiceModelDir(modelId)) {
+      if (!modelsDir) throw new Error('Not installed. Pass --models-dir to download it somewhere other than the real app folder.');
+      await downloadVoiceModelWithProgress(modelId);
+    }
     await dictate(clips[0]!.audio.slice(0, RATE * 5), modelId);
     const total = { errors: 0, words: 0, falseStops: 0 };
     const stops: number[] = [];
+    const texts: string[] = [];
     let slowest = 0;
     for (const clip of clips) {
       const run = await dictate(clip.audio, modelId);
       const s = score(clip.text, run.text);
+      texts.push(run.text);
       total.errors += s.errors;
       total.words += s.words;
       total.falseStops += s.falseStops;
       stops.push(run.stopMs);
       slowest = Math.max(slowest, run.slowestPassMs);
+    }
+    if (dumpDir) {
+      fs.mkdirSync(dumpDir, { recursive: true });
+      fs.writeFileSync(path.join(dumpDir, `${modelId.replace(/[^\w.-]/g, '_')}.json`), JSON.stringify(texts, null, 1));
     }
     stops.sort((a, b) => a - b);
     const long = await dictate(longAudio, modelId);
