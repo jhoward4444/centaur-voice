@@ -1,6 +1,6 @@
 {
   "name": "centaur-voice",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Standalone 100% offline desktop voice dictation for Windows and macOS",
   "author": "Josh Howard",

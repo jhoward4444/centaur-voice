@@ -4,6 +4,7 @@
 // AudioWorklet off-main-thread capture, explicit AudioContext resume, and 16 kHz resampling.
 // ============================================================
 
+import type { OpenedMic } from './mic-notices.js';
 import {
   acquirePreferredMicStream,
   formatMicError,
@@ -26,6 +27,8 @@ export interface RecorderStartOptions {
   avoidBluetoothMic?: boolean;
   workletUrl?: string;
   onFloat16kFrame?: (float16k: Float32Array) => void;
+  /** The microphone vanished mid-recording. Audio captured so far is intact; call stop() to get it. */
+  onDeviceLost?: () => void;
 }
 
 export class VoiceAudioRecorder {
@@ -43,22 +46,29 @@ export class VoiceAudioRecorder {
     deviceId: string,
     onLevels: (levels: number[]) => void,
     opts?: RecorderStartOptions,
-  ): Promise<{ fellBackToDefault: boolean; avoidedBluetooth: boolean }> {
+  ): Promise<OpenedMic> {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone API unavailable in this environment');
     }
     const token = ++this.runToken;
     await this.cleanup();
-    if (token !== this.runToken) return { fellBackToDefault: false, avoidedBluetooth: false };
+    if (token !== this.runToken) return { label: '', fellBackToDefault: false };
 
-    const { stream, fellBackToDefault, avoidedBluetooth } = await acquirePreferredMicStream(
+    const { stream, fellBackToDefault } = await acquirePreferredMicStream(
       deviceId,
       opts?.avoidBluetoothMic !== false,
     );
+    const track = stream.getAudioTracks()[0];
+    const opened: OpenedMic = { label: track?.label ?? '', fellBackToDefault };
     if (token !== this.runToken) {
       for (const track of stream.getTracks()) { try { track.stop(); } catch { /* ignore */ } }
-      return { fellBackToDefault, avoidedBluetooth };
+      return opened;
     }
+
+    // Without this, WebAudio keeps delivering silence after the device is gone. Our own stop() never fires it.
+    track?.addEventListener('ended', () => {
+      if (token === this.runToken) opts?.onDeviceLost?.();
+    });
 
     this.stream = stream;
     this.chunks = [];
@@ -71,7 +81,7 @@ export class VoiceAudioRecorder {
         void this.attachAudioGraph(token, onLevels, workletUrl, opts?.onFloat16kFrame);
       }
     }, 450);
-    return { fellBackToDefault, avoidedBluetooth };
+    return opened;
   }
 
   private async attachAudioGraph(

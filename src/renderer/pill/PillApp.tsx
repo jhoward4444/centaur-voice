@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Mic, Settings, X } from 'lucide-react';
 import { VoiceAudioRecorder, formatMicError } from '../../audio/audio-recorder.js';
 import { LiveDictationQueue } from '../../audio/live-dictation-queue.js';
+import { SoundWatch, emptyDictationMessage, micLostMessage, type OpenedMic } from '../../audio/mic-notices.js';
 import { postprocessVoiceTranscript } from '../../engine/voice-postprocess.js';
 import type { PillInitPayload, PillVisualMode } from '../../shared/ipc-channels.js';
 import type {
@@ -59,6 +60,7 @@ export const PillApp: React.FC = () => {
   const [initData, setInitData] = useState<PillInitPayload | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [liveLevels, setLiveLevels] = useState<number[]>([]);
+  const [noSound, setNoSound] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [screenshotOverride, setScreenshotOverride] = useState<ScreenshotOverrideState | null>(null);
   const [modeTooltipVisible, setModeTooltipVisible] = useState(false);
@@ -67,6 +69,9 @@ export const PillApp: React.FC = () => {
   const recorderRef = useRef<VoiceAudioRecorder>(new VoiceAudioRecorder());
   const queueRef = useRef<LiveDictationQueue | null>(null);
   const lastAudioRef = useRef<Float32Array | null>(null);
+  const micRef = useRef<OpenedMic | null>(null);
+  const deviceLostRef = useRef(false);
+  const stopRef = useRef<() => Promise<void>>(async () => {});
   const sessionTokenRef = useRef(0);
   const recordingActiveRef = useRef(false);
   const prefsRef = useRef<VoicePreferences | null>(null);
@@ -108,6 +113,10 @@ export const PillApp: React.FC = () => {
     const myToken = ++sessionTokenRef.current;
     lastAudioRef.current = null;
     recordingActiveRef.current = true;
+    micRef.current = null;
+    deviceLostRef.current = false;
+    const soundWatch = new SoundWatch();
+    setNoSound(false);
     setLiveLevels([]);
     setModeTooltipVisible(false);
 
@@ -130,7 +139,7 @@ export const PillApp: React.FC = () => {
     queueRef.current = queue;
 
     try {
-      await recorderRef.current.start(
+      const opened = await recorderRef.current.start(
         prefs?.selectedMicDeviceId ?? 'default',
         (levels) => {
           if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) return;
@@ -143,9 +152,16 @@ export const PillApp: React.FC = () => {
             // Not gated on recordingActiveRef: the tail captured just after Stop still belongs here.
             if (sessionTokenRef.current !== myToken) return;
             queue.pushFrame(frame);
+            setNoSound(soundWatch.push(frame));
+          },
+          onDeviceLost: () => {
+            if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) return;
+            deviceLostRef.current = true;
+            void stopRef.current();
           },
         },
       );
+      if (sessionTokenRef.current === myToken) micRef.current = opened;
 
       if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) {
         queue.cancel();
@@ -216,6 +232,25 @@ export const PillApp: React.FC = () => {
 
       const result = await queue.finalize();
       if (sessionTokenRef.current !== myToken) return;
+      const micLost = deviceLostRef.current;
+      const gotWords = Boolean(result?.text.trim());
+
+      if (!gotWords) {
+        const message = micLost
+          ? micLostMessage(0, false)
+          : emptyDictationMessage((recorded.samples.length / 16_000) * 1000, micRef.current);
+        if (message) {
+          void window.centaurPill.reportState({
+            recordingState: 'error',
+            startedAtMs: null,
+            statusMessage: null,
+            errorMessage: message,
+            hasRetryableAudio: true,
+            heldText: null,
+          });
+          return;
+        }
+      }
 
       if (!result) {
         void window.centaurPill.reportState({
@@ -230,6 +265,16 @@ export const PillApp: React.FC = () => {
       }
 
       await window.centaurPill.completeDictation(result);
+      if (micLost && sessionTokenRef.current === myToken) {
+        // heldText is left out on purpose: text that could not be pasted must stay available.
+        void window.centaurPill.reportState({
+          recordingState: 'error',
+          startedAtMs: null,
+          statusMessage: null,
+          errorMessage: micLostMessage(result.durationMs, true),
+          hasRetryableAudio: false,
+        });
+      }
     } catch (err) {
       if (sessionTokenRef.current !== myToken) return;
       const message = err instanceof Error ? err.message : String(err);
@@ -243,6 +288,8 @@ export const PillApp: React.FC = () => {
       });
     }
   }, []);
+
+  stopRef.current = stopAndTranscribe;
 
   const cancelRecordingSession = useCallback((notifyMain: boolean) => {
     sessionTokenRef.current += 1;
@@ -538,7 +585,7 @@ export const PillApp: React.FC = () => {
     try {
       const result = await createQueue(myToken).transcribeAll(audio);
       if (sessionTokenRef.current !== myToken) return;
-      if (!result) {
+      if (!result?.text.trim()) {
         void window.centaurPill.reportState({
           recordingState: 'error',
           startedAtMs: null,
@@ -588,6 +635,7 @@ export const PillApp: React.FC = () => {
   const isStaticScreenshot = Boolean(screenshotOverride);
   const waveformLevels =
     isStaticScreenshot && effectiveUiState.levels.length > 0 ? effectiveUiState.levels : liveLevels;
+  const showNoSound = isStaticScreenshot ? effectiveUiState.levels.length === 0 : noSound;
   const canRetry = Boolean(effectiveUiState.hasRetryableAudio && lastAudioRef.current);
 
   return (
@@ -688,8 +736,16 @@ export const PillApp: React.FC = () => {
               onClick={handleStopFromPill}
               className="flex h-[28px] flex-1 cursor-pointer items-center justify-start gap-[6px] rounded-full px-[4px] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
             >
-              <CentaurHornIcon size={18} showWaves={false} className="text-[#f4f4f5]" />
-              <VoiceWaveformBars levels={waveformLevels} staticMode={isStaticScreenshot} />
+              {showNoSound ? (
+                <span className="flex-1 whitespace-nowrap text-left text-[11px] font-medium text-[#fbbf24]">
+                  No sound
+                </span>
+              ) : (
+                <>
+                  <CentaurHornIcon size={18} showWaves={false} className="text-[#f4f4f5]" />
+                  <VoiceWaveformBars levels={waveformLevels} staticMode={isStaticScreenshot} />
+                </>
+              )}
               <span className="pill-mono w-[32px] shrink-0 text-left text-[11px] font-medium tabular-nums text-[#e4e4e7]">
                 {formatElapsed(effectiveUiState.startedAtMs, nowMs)}
               </span>

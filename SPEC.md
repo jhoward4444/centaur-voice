@@ -67,6 +67,7 @@ The Floating Pill anchors by `{ centerX, bottomY }` (defaulting to bottom-center
    - Shows:
      - Pulsing `6px` coral-red recording indicator (`#ef4444`)
      - Smooth 12-bar live frequency waveform (`VoiceWaveformBars`) driven at ~60fps from WebAudio `AnalyserNode`
+     - `No sound` in amber instead of the waveform when nothing reaches the microphone for the first 4 seconds (15 seconds after speech)
      - Monospace elapsed timer (`0:04`)
      - **Stop & Transcribe click target** (clicking the waveform/stop area finishes & pastes)
      - **Cancel `×` button** (discards recording without pasting; `Escape` key when appropriate or cancel action also aborts cleanly).
@@ -77,7 +78,9 @@ The Floating Pill anchors by `{ centerX, bottomY }` (defaulting to bottom-center
    - If `autoPaste` is toggled **Off**, OR macOS Accessibility paste permission isn't granted yet, OR an error occurred:
      - Expands cleanly upward above the pill bar showing the scrollable 3-line transcript preview (or concise error message) with compact action buttons:
        - Held transcript: **`Paste`**, **`Copy`**, **`Dismiss`**
-       - Error state: **`Retry`** (re-runs transcription on the buffered audio without re-speaking!), **`Reset Mic`**, **`Dismiss`**.
+       - A recording longer than 2 seconds that produces no words shows an error naming the microphone; it never ends silently.
+     - If the microphone disconnects mid-recording, recording stops at once, everything up to then is transcribed and pasted, and the card says where it stopped.
+     - Error state: **`Retry`** (re-runs transcription on the buffered audio without re-speaking!), **`Reset Mic`**, **`Dismiss`**.
 
 ---
 
@@ -132,9 +135,10 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Push-to-Talk (Hold) Shortcut** keycap recorder (hold while speaking, release to transcribe & paste; default `Ctrl+Shift+Space`) + preset chips + clear button.
    - Live registration status / conflict warning if another OS app holds that chord.
 5. **History**
-   - Search filter input + `Clear All` button at top.
+   - Search filter input + `Clear All` button, fixed at the top while the list scrolls. `Clear All` asks for confirmation inline.
    - Local-only history list (persisted in `userData/history.json`, capped at last 100 entries):
      - Timestamp (`2m ago`), Mode tag, Model short label, audio duration & inference speed (`3.4s audio · 180ms`), dictated text, and 1-click **`Copy`** + **`Delete`** buttons.
+     - **`Raw`** toggle on entries where cleanup changed something: shows the text exactly as heard, and `Copy` copies whichever version is shown.
 
 ---
 

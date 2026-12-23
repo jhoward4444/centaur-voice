@@ -19,6 +19,7 @@ import {
   type PillVisualMode,
   type SettingsSnapshot,
 } from '../shared/ipc-channels.js';
+import { emptyDictationMessage, micLostMessage } from '../audio/mic-notices.js';
 import type {
   OsPasteResult,
   SettingsNavSection,
@@ -839,6 +840,25 @@ if (gotSingleInstanceLock) {
               recordingState: 'recording',
               startedAtMs: Date.now() - 4200,
               levels: [0.22, 0.48, 0.84, 0.94, 0.68, 0.88, 0.56, 0.32],
+              heldText: null,
+            },
+          },
+          {
+            filename: 'pill-no-sound.png',
+            visualMode: 'recording',
+            uiState: { recordingState: 'recording', startedAtMs: Date.now() - 6200, levels: [], heldText: null },
+          },
+          {
+            filename: 'pill-mic-lost.png',
+            visualMode: 'error',
+            uiState: { recordingState: 'error', errorMessage: micLostMessage(68_000, true), heldText: null },
+          },
+          {
+            filename: 'pill-no-words.png',
+            visualMode: 'error',
+            uiState: {
+              recordingState: 'error',
+              errorMessage: emptyDictationMessage(20_000, { label: 'Input (SSL 2 USB Audio Device)', fellBackToDefault: true }),
               heldText: null,
             },
           },

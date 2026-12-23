@@ -36,6 +36,8 @@ export function HistoryTab({
 }: HistoryTabProps) {
   const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [rawIds, setRawIds] = useState<ReadonlySet<string>>(new Set());
 
   const modelLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -57,8 +59,17 @@ export function HistoryTab({
     );
   }, [entries, modelLabels, query]);
 
-  const handleCopy = async (entry: VoiceHistoryEntry) => {
-    await onCopyText(entry.text);
+  const toggleRaw = (id: string) => {
+    setCopiedId(null);
+    setRawIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+
+  const handleCopy = async (entry: VoiceHistoryEntry, text: string) => {
+    await onCopyText(text);
     setCopiedId(entry.id);
     setTimeout(() => {
       setCopiedId((prev) => (prev === entry.id ? null : prev));
@@ -68,9 +79,10 @@ export function HistoryTab({
   return (
     <div>
       <div
-        className="flex items-center gap-2"
+        className="sticky top-[-4px] z-10 flex items-center gap-2"
         style={{
           padding: '10px 0 12px 0',
+          backgroundColor: 'var(--cv-bg-canvas)',
           borderBottom: '1px solid var(--cv-border-subtle)',
         }}
       >
@@ -96,21 +108,37 @@ export function HistoryTab({
           />
         </div>
 
-        <button
-          type="button"
-          disabled={entries.length === 0}
-          onClick={() => void onClearAll()}
-          className="h-[30px] shrink-0 cursor-pointer rounded-[6px] px-2.5 transition-colors hover:bg-[#222226] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
-          style={{
-            fontSize: '11.5px',
-            fontWeight: 500,
-            backgroundColor: 'var(--cv-bg-elevated)',
-            border: '1px solid var(--cv-border-default)',
-            color: 'var(--cv-text-secondary)',
-          }}
-        >
-          Clear All
-        </button>
+        {confirmingClear && entries.length > 0 ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingClear(false);
+                void onClearAll();
+              }}
+              className="cv-button cv-button-danger h-[30px] shrink-0 px-2.5"
+            >
+              {entries.length === 1 ? 'Delete 1 dictation' : `Delete all ${entries.length}`}
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setConfirmingClear(false)}
+              className="cv-button h-[30px] shrink-0 px-2.5"
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={entries.length === 0}
+            onClick={() => setConfirmingClear(true)}
+            className="cv-button h-[30px] shrink-0 px-2.5"
+          >
+            Clear All
+          </button>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -127,6 +155,9 @@ export function HistoryTab({
           {filtered.map((entry) => {
             const modelLabel = modelLabels.get(entry.modelId) ?? entry.modelId;
             const isCopied = copiedId === entry.id;
+            const hasRaw = entry.rawText.trim() !== '' && entry.rawText.trim() !== entry.text.trim();
+            const showRaw = hasRaw && rawIds.has(entry.id);
+            const shownText = showRaw ? entry.rawText : entry.text;
             return (
               <div
                 key={entry.id}
@@ -166,14 +197,21 @@ export function HistoryTab({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    {hasRaw && (
+                      <button
+                        type="button"
+                        aria-pressed={showRaw}
+                        title={showRaw ? 'Show the cleaned-up text' : 'Show exactly what was heard, before cleanup'}
+                        onClick={() => toggleRaw(entry.id)}
+                        className="cv-button h-6 px-2"
+                      >
+                        Raw
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => void handleCopy(entry)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] px-2 py-0.5 transition-colors hover:bg-[#222226] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
-                      style={{
-                        fontSize: '11px',
-                        color: isCopied ? 'var(--cv-text-primary)' : 'var(--cv-text-secondary)',
-                      }}
+                      onClick={() => void handleCopy(entry, shownText)}
+                      className="cv-button inline-flex h-6 items-center gap-1 px-2"
                     >
                       {isCopied ? (
                         <Check size={11} strokeWidth={2} />
@@ -188,8 +226,7 @@ export function HistoryTab({
                       title="Delete entry"
                       aria-label="Delete entry"
                       onClick={() => void onDeleteItem(entry.id)}
-                      className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] transition-colors hover:bg-[#222226] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
-                      style={{ color: 'var(--cv-text-muted)' }}
+                      className="cv-button inline-flex h-6 w-6 items-center justify-center"
                     >
                       <Trash2 size={12} strokeWidth={1.75} />
                     </button>
@@ -205,7 +242,7 @@ export function HistoryTab({
                     color: 'var(--cv-text-primary)',
                   }}
                 >
-                  {entry.text}
+                  {shownText}
                 </div>
               </div>
             );
