@@ -8,7 +8,7 @@ labels: bug
 ## Environment
 - **OS & Version:** (e.g., Windows 11 24H2 / macOS 15.3 Apple Silicon)
 - **Centaur Voice Version:** (e.g., v0.1.1)
-- **Speech Model:** (e.g., Parakeet v2 / Whisper Small)
+- **Speech Model:** (e.g., Parakeet Unified / Whisper Base)
 - **Compute Device:** (Auto / GPU / CPU)
 
 ## What Happened

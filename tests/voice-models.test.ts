@@ -1,12 +1,14 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BUILTIN_VOICE_MODELS,
   confinedRealPath,
   configureVoiceModelsPaths,
   deleteCachedVoiceModel,
+  downloadVoiceModelWithProgress,
   findVoiceModelDir,
   getVoiceModelCatalog,
   getVoiceModelDef,
@@ -43,21 +45,62 @@ describe('voice-models', () => {
     }
   });
 
-  it('loads the 7 builtin models from models-catalog.json', () => {
-    expect(BUILTIN_VOICE_MODELS).toHaveLength(7);
-    const ids = BUILTIN_VOICE_MODELS.map((m) => m.id);
-    expect(ids).toEqual([
+  it('offers four models, recommends Parakeet Unified, and keeps retired ones resolvable', () => {
+    expect(BUILTIN_VOICE_MODELS.filter((m) => !m.retired).map((m) => m.id)).toEqual([
+      'parakeet-unified-en-0.6b',
       'parakeet-tdt-0.6b-int8',
-      'parakeet-tdt-0.6b-v3-int8',
-      'whisper-large-v3-turbo',
-      'whisper-small.en',
+      'parakeet-ultra-0.6b',
       'whisper-base.en',
-      'whisper-tiny.en',
-      'moonshine-tiny',
     ]);
-    expect(getVoiceModelDef('parakeet-tdt-0.6b-int8').recommended).toBe(true);
+    expect(BUILTIN_VOICE_MODELS.filter((m) => m.recommended).map((m) => m.id)).toEqual(['parakeet-unified-en-0.6b']);
     expect(isVoiceModelId('whisper-small.en')).toBe(true);
     expect(isVoiceModelId('non-existent-model-id')).toBe(false);
+  });
+
+  it('pins every offered ONNX model to exact commits and checksums', () => {
+    for (const m of BUILTIN_VOICE_MODELS.filter((d) => d.runtime === 'onnx' && !d.retired)) {
+      expect(m.revision).toMatch(/^[0-9a-f]{40}$/);
+      const names = m.files!.map((f) => f.saveAs ?? f.path);
+      expect(names).toEqual(expect.arrayContaining(['nemo128.onnx', 'vocab.txt']));
+      for (const f of m.files!) {
+        expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+        if (f.repo) expect(f.revision).toMatch(/^[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it('lists a retired model only while it is still installed', () => {
+    const root = makeTempDir();
+    expect(listVoiceModelsStatus(root).some((m) => m.id === 'moonshine-tiny')).toBe(false);
+    const dir = path.join(root, 'moonshine-tiny');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'model.onnx'), Buffer.alloc(150_000, 1));
+    expect(listVoiceModelsStatus(root).find((m) => m.id === 'moonshine-tiny')?.installed).toBe(true);
+  });
+
+  it('downloads pinned files under their app names and rejects altered ones', async () => {
+    const root = makeTempDir();
+    const customCatalogPath = path.join(root, 'custom-models.json');
+    const body = Buffer.from('weights');
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    const def = (id: string, hash: string) => ({
+      id, hfRepo: 'org/pinned', revision: 'abc123', label: id, shortLabel: id, description: '', approxMb: 1,
+      languages: 'English', speedRating: 1, accuracyRating: 1, runtime: 'onnx',
+      files: [{ path: 'sub/preprocessor.onnx', saveAs: 'nemo128.onnx', bytes: body.length, sha256: hash }],
+    });
+    fs.writeFileSync(customCatalogPath, JSON.stringify([def('good', sha256), def('altered', '0'.repeat(64))]));
+    configureVoiceModelsPaths({ modelsDir: root, customCatalogPath });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { urls.push(url); return new Response(body); });
+    try {
+      await downloadVoiceModelWithProgress('good', undefined, { root });
+      expect(urls).toEqual(['https://huggingface.co/org/pinned/resolve/abc123/sub/preprocessor.onnx']);
+      expect(fs.readFileSync(path.join(root, 'good', 'nemo128.onnx'), 'utf8')).toBe('weights');
+      await expect(downloadVoiceModelWithProgress('altered', undefined, { root })).rejects.toThrow(/did not download correctly/);
+      expect(fs.readdirSync(path.join(root, 'altered'))).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('configures custom modelsDir and loads custom-models.json entries', () => {
@@ -100,7 +143,7 @@ describe('voice-models', () => {
     );
 
     const catalog = getVoiceModelCatalog();
-    expect(catalog).toHaveLength(8);
+    expect(catalog).toHaveLength(BUILTIN_VOICE_MODELS.length + 1);
     expect(isVoiceModelId('custom/parakeet-exp')).toBe(true);
     expect(getVoiceModelDef('parakeet-tdt-0.6b-int8').hfRepo).toBe('istupakov/parakeet-tdt-0.6b-v2-onnx');
   });
@@ -143,7 +186,7 @@ describe('voice-models', () => {
 
     const catalog = getVoiceModelCatalog();
     const matching = catalog.filter((m) => m.id === 'dup-custom-id');
-    expect(catalog).toHaveLength(8);
+    expect(catalog).toHaveLength(BUILTIN_VOICE_MODELS.length + 1);
     expect(matching).toHaveLength(1);
     expect(matching[0]?.hfRepo).toBe('org-a/model-first');
   });
@@ -157,7 +200,7 @@ describe('voice-models', () => {
     expect(findVoiceModelDir('parakeet-tdt-0.6b-int8', root)).toBeNull();
 
     // Create a partial download only — must not be marked installed
-    const partialDir = path.join(root, 'whisper-tiny.en');
+    const partialDir = path.join(root, 'whisper-base.en');
     fs.mkdirSync(partialDir, { recursive: true });
     fs.writeFileSync(path.join(partialDir, 'model.onnx.part'), Buffer.alloc(200_000, 1));
     expect(hasAnyInstalledVoiceModel(root)).toBe(false);
@@ -172,11 +215,11 @@ describe('voice-models', () => {
 
     const statuses = listVoiceModelsStatus(root);
     const parakeetStatus = statuses.find((m) => m.id === 'parakeet-tdt-0.6b-int8');
-    const tinyStatus = statuses.find((m) => m.id === 'whisper-tiny.en');
+    const partialStatus = statuses.find((m) => m.id === 'whisper-base.en');
     expect(parakeetStatus?.installed).toBe(true);
     expect(parakeetStatus?.sizeBytes).toBe(150_000);
-    expect(tinyStatus?.installed).toBe(false);
-    expect(tinyStatus?.sizeBytes).toBe(0);
+    expect(partialStatus?.installed).toBe(false);
+    expect(partialStatus?.sizeBytes).toBe(0);
   });
 
   it('enforces confined safe deletion and refuses path traversal outside modelsRoot', () => {

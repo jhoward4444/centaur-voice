@@ -19,6 +19,7 @@ import {
   type PillVisualMode,
   type SettingsSnapshot,
 } from '../shared/ipc-channels.js';
+import { emptyDictationMessage, micLostMessage } from '../audio/mic-notices.js';
 import type {
   OsPasteResult,
   SettingsNavSection,
@@ -32,6 +33,7 @@ import type {
 } from '../shared/voice-types.js';
 import { getVoiceModelDef } from '../engine/voice-models.js';
 import { AsrBridge } from './asr-bridge.js';
+import { pasteText, tryWriteClipboard } from './paste-text.js';
 import { PillWindowController } from './pill-window.js';
 import { createPlatformAdapter } from './platform/index.js';
 import { verifyWin32Koffi } from './platform/win32.js';
@@ -122,10 +124,10 @@ function fallbackEmptySnapshot(prefs: VoicePreferences): VoiceModelsSnapshot {
 }
 
 function seedScreenshotModelsDir(modelsDir: string): void {
-  const parakeetDir = path.join(modelsDir, 'parakeet-tdt-0.6b-int8');
+  const parakeetDir = path.join(modelsDir, 'parakeet-unified-en-0.6b');
   fs.mkdirSync(parakeetDir, { recursive: true });
-  // Ensure > 100KB so voice-models.ts reports Parakeet v2 as installed.
-  fs.writeFileSync(path.join(parakeetDir, 'encoder-model.int8.onnx'), Buffer.alloc(128 * 1024, 1));
+  // Ensure > 100KB so voice-models.ts reports Parakeet Unified as installed.
+  fs.writeFileSync(path.join(parakeetDir, 'encoder-model.q4.onnx'), Buffer.alloc(128 * 1024, 1));
   fs.writeFileSync(path.join(parakeetDir, 'vocab.txt'), 'a\nb\nc\n', 'utf8');
 }
 
@@ -279,7 +281,7 @@ if (gotSingleInstanceLock) {
 
     function broadcastAll(): void {
       const prefs = prefsStore.get();
-      shortcuts.setEscapeCancelActive(recordingState === 'recording');
+      shortcuts.setCancelActive(recordingState === 'recording');
       pillWin.updateState({
         recordingState,
         heldText,
@@ -374,7 +376,7 @@ if (gotSingleInstanceLock) {
       seedScreenshotModelsDir(screenshotModelsDir);
 
       prefsStore.update({
-        selectedModelId: 'parakeet-tdt-0.6b-int8',
+        selectedModelId: 'parakeet-unified-en-0.6b',
         mode: 'clean',
         computeDevice: 'auto',
         pillIdleStyle: 'hairline',
@@ -402,17 +404,17 @@ if (gotSingleInstanceLock) {
         text: 'Refactor the audio worklet buffer so breath pauses transcribe cleanly in the background.',
         rawText: 'refactor the audio worklet buffer so breath pauses transcribe cleanly in the background',
         mode: 'prompt',
-        modelId: 'parakeet-tdt-0.6b-int8',
+        modelId: 'parakeet-unified-en-0.6b',
         durationMs: 4900,
         inferenceMs: 192,
         createdAt: now - 900_000,
         pastedExternally: true,
       });
       historyStore.add({
-        text: 'Let us ship the standalone Centaur Voice release with Parakeet v2 today.',
-        rawText: 'let us ship the standalone centaur voice release with parakeet v2 today',
+        text: 'Let us ship the standalone Centaur Voice release with Parakeet Unified today.',
+        rawText: 'let us ship the standalone centaur voice release with parakeet unified today',
         mode: 'clean',
-        modelId: 'parakeet-tdt-0.6b-int8',
+        modelId: 'parakeet-unified-en-0.6b',
         durationMs: 3400,
         inferenceMs: 145,
         createdAt: now - 120_000,
@@ -518,26 +520,14 @@ if (gotSingleInstanceLock) {
         let reason: string | null = null;
 
         if (prefs.autoPaste) {
-          const previousClipboard = !prefs.keepClipboardCopy ? clipboard.readText() : null;
-          clipboard.writeText(textToPaste);
-          const pasteRes = await platformAdapter.pasteClipboardIntoActiveApp();
+          const pasteRes = await pasteText(clipboard, platformAdapter, textToPaste, {
+            restorePrevious: !prefs.keepClipboardCopy,
+          });
           pastedExternally = pasteRes.pasted;
           accessibilityGranted = pasteRes.accessibilityGranted;
           reason = pasteRes.reason ?? null;
-
-          if (pastedExternally && !prefs.keepClipboardCopy && previousClipboard !== null) {
-            setTimeout(() => {
-              try {
-                if (clipboard.readText() === textToPaste) {
-                  clipboard.writeText(previousClipboard);
-                }
-              } catch {
-                // Ignore clipboard restore failures
-              }
-            }, 180);
-          }
         } else if (prefs.keepClipboardCopy) {
-          clipboard.writeText(text);
+          await tryWriteClipboard(clipboard, text);
         }
 
         const nextHistory = historyStore.add({
@@ -573,8 +563,7 @@ if (gotSingleInstanceLock) {
 
     ipcMain.handle(IPC.PILL_PASTE_TEXT, async (_ev, text: string): Promise<OsPasteResult> => {
       const textToPaste = /\s$/.test(text) ? text : `${text} `;
-      clipboard.writeText(textToPaste);
-      const res = await platformAdapter.pasteClipboardIntoActiveApp();
+      const res = await pasteText(clipboard, platformAdapter, textToPaste, { restorePrevious: false });
       if (res.pasted) {
         heldText = null;
         errorMessage = null;
@@ -583,15 +572,15 @@ if (gotSingleInstanceLock) {
         broadcastAll();
       }
       return {
-        clipboardUpdated: true,
+        clipboardUpdated: res.clipboardUpdated,
         pastedExternally: res.pasted,
         accessibilityGranted: res.accessibilityGranted,
         reason: res.reason,
       };
     });
 
-    ipcMain.handle(IPC.PILL_COPY_TEXT, (_ev, text: string) => {
-      clipboard.writeText(text);
+    ipcMain.handle(IPC.PILL_COPY_TEXT, async (_ev, text: string) => {
+      await clipboard.writeText(text);
     });
 
     ipcMain.handle(IPC.PILL_DISMISS_HELD, () => {
@@ -643,8 +632,12 @@ if (gotSingleInstanceLock) {
         }
       }
 
-      if (patch.toggleShortcut !== undefined || patch.pushToTalkShortcut !== undefined) {
-        shortcuts.apply(next.toggleShortcut, next.pushToTalkShortcut);
+      if (
+        patch.toggleShortcut !== undefined ||
+        patch.pushToTalkShortcut !== undefined ||
+        patch.cancelShortcut !== undefined
+      ) {
+        shortcuts.apply(next.toggleShortcut, next.pushToTalkShortcut, next.cancelShortcut);
       }
 
       if (patch.pillAnchor !== undefined) {
@@ -757,8 +750,8 @@ if (gotSingleInstanceLock) {
       settingsWin.pushHistory(next);
     });
 
-    ipcMain.handle(IPC.SETTINGS_COPY_TEXT, (_ev, text: string) => {
-      clipboard.writeText(text);
+    ipcMain.handle(IPC.SETTINGS_COPY_TEXT, async (_ev, text: string) => {
+      await clipboard.writeText(text);
     });
 
     ipcMain.handle(IPC.SETTINGS_REQUEST_ACCESSIBILITY, () => {
@@ -851,11 +844,30 @@ if (gotSingleInstanceLock) {
             },
           },
           {
+            filename: 'pill-no-sound.png',
+            visualMode: 'recording',
+            uiState: { recordingState: 'recording', startedAtMs: Date.now() - 6200, levels: [], heldText: null },
+          },
+          {
+            filename: 'pill-mic-lost.png',
+            visualMode: 'error',
+            uiState: { recordingState: 'error', errorMessage: micLostMessage(68_000, true), heldText: null },
+          },
+          {
+            filename: 'pill-no-words.png',
+            visualMode: 'error',
+            uiState: {
+              recordingState: 'error',
+              errorMessage: emptyDictationMessage(20_000, { label: 'Input (SSL 2 USB Audio Device)', fellBackToDefault: true }),
+              heldText: null,
+            },
+          },
+          {
             filename: 'pill-held.png',
             visualMode: 'held',
             uiState: {
               recordingState: 'idle',
-              heldText: 'Let us ship the standalone Centaur Voice release with Parakeet v2 today.',
+              heldText: 'Let us ship the standalone Centaur Voice release with Parakeet Unified today.',
             },
           },
         ];
@@ -905,7 +917,16 @@ if (gotSingleInstanceLock) {
       modelsSnapshot,
     });
 
-    shortcuts.apply(prefs.toggleShortcut, prefs.pushToTalkShortcut);
+    shortcuts.apply(prefs.toggleShortcut, prefs.pushToTalkShortcut, prefs.cancelShortcut);
+
+    // Load the model now so the first dictation after launch is as fast as the rest.
+    void asrBridge
+      .warmupModel(prefs.selectedModelId, prefs.computeDevice)
+      .then((snap) => {
+        modelsSnapshot = snap;
+        broadcastAll();
+      })
+      .catch(() => {});
 
     app.on('second-instance', () => {
       if (!isQuitting) {

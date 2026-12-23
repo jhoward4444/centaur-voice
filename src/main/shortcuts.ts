@@ -22,8 +22,9 @@ export class ShortcutsController {
   private callbacks: ShortcutsCallbacks;
   private toggleShortcut = '';
   private pushToTalkShortcut = '';
+  private cancelShortcut = '';
   private capturePaused = false;
-  private escapeRegistered = false;
+  private cancelRegistered = false;
   private pttActive = false;
   private pttPollTimer: ReturnType<typeof setInterval> | null = null;
   private status: ShortcutRegistrationStatus = {
@@ -48,29 +49,47 @@ export class ShortcutsController {
     }
   }
 
-  setEscapeCancelActive(active: boolean): void {
-    if (!active || this.capturePaused) {
-      if (this.escapeRegistered) {
+  /** Held only while recording, so a plain key like Escape keeps working everywhere else. */
+  setCancelActive(active: boolean): void {
+    if (!active || this.capturePaused || !this.cancelShortcut || this.status.cancelError) {
+      if (this.cancelRegistered) {
         try {
-          globalShortcut.unregister('Escape');
+          globalShortcut.unregister(this.cancelShortcut);
         } catch {
           // Ignore unregister errors
         }
-        this.escapeRegistered = false;
+        this.cancelRegistered = false;
       }
       return;
     }
 
-    if (this.escapeRegistered) return;
+    if (this.cancelRegistered) return;
     try {
-      this.escapeRegistered = globalShortcut.register('Escape', () => {
+      this.cancelRegistered = globalShortcut.register(this.cancelShortcut, () => {
         if (this.callbacks.getRecordingState() === 'recording') {
           this.stopPttPolling();
           this.callbacks.onCancelRecording();
         }
       });
     } catch {
-      this.escapeRegistered = false;
+      this.cancelRegistered = false;
+    }
+  }
+
+  /** Registers and immediately releases the cancel shortcut to find conflicts before the user relies on it. */
+  private checkCancelShortcut(): string | undefined {
+    const cancel = this.cancelShortcut.toLowerCase();
+    if (!cancel) return undefined;
+    if (cancel === this.toggleShortcut.toLowerCase()) return 'Cancel cannot match the Toggle shortcut.';
+    if (cancel === this.pushToTalkShortcut.toLowerCase()) return 'Cancel cannot match the Push-to-Talk shortcut.';
+    try {
+      if (!globalShortcut.register(this.cancelShortcut, () => {})) {
+        return `Could not register "${this.cancelShortcut}" (already in use by another app).`;
+      }
+      globalShortcut.unregister(this.cancelShortcut);
+      return undefined;
+    } catch (err) {
+      return err instanceof Error ? err.message : `Invalid shortcut "${this.cancelShortcut}".`;
     }
   }
 
@@ -79,24 +98,26 @@ export class ShortcutsController {
     this.capturePaused = active;
     if (active) {
       this.stopPttPolling();
-      this.escapeRegistered = false;
+      this.cancelRegistered = false;
       globalShortcut.unregisterAll();
     } else {
-      this.apply(this.toggleShortcut, this.pushToTalkShortcut);
+      this.apply(this.toggleShortcut, this.pushToTalkShortcut, this.cancelShortcut);
     }
   }
 
-  apply(toggleShortcut: string, pushToTalkShortcut: string): ShortcutRegistrationStatus {
+  apply(toggleShortcut: string, pushToTalkShortcut: string, cancelShortcut: string): ShortcutRegistrationStatus {
     this.toggleShortcut = toggleShortcut.trim();
     this.pushToTalkShortcut = pushToTalkShortcut.trim();
 
     if (this.capturePaused) {
+      this.cancelShortcut = cancelShortcut.trim();
       return this.getStatus();
     }
 
     this.stopPttPolling();
-    this.escapeRegistered = false;
+    this.cancelRegistered = false;
     globalShortcut.unregisterAll();
+    this.cancelShortcut = cancelShortcut.trim();
 
     const nextStatus: ShortcutRegistrationStatus = {
       toggleRegistered: false,
@@ -142,7 +163,9 @@ export class ShortcutsController {
       }
     }
 
+    nextStatus.cancelError = this.checkCancelShortcut();
     this.status = nextStatus;
+    this.setCancelActive(this.callbacks.getRecordingState() === 'recording');
     return this.getStatus();
   }
 
@@ -198,7 +221,7 @@ export class ShortcutsController {
 
   dispose(): void {
     this.stopPttPolling();
-    this.escapeRegistered = false;
+    this.cancelRegistered = false;
     globalShortcut.unregisterAll();
   }
 }

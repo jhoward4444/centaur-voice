@@ -1,17 +1,133 @@
 [
   {
-    "id": "parakeet-tdt-0.6b-int8",
-    "hfRepo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
-    "label": "Parakeet TDT 0.6B v2 (Recommended English)",
-    "shortLabel": "Parakeet v2",
-    "description": "FastConformer TDT with ~6% WER — fastest local accuracy for everyday & technical English.",
-    "approxMb": 630,
+    "id": "parakeet-unified-en-0.6b",
+    "hfRepo": "mrfakename/parakeet-unified-ONNX",
+    "revision": "a34b30ffd9dc312a4012ec0305d28f92a1c86c66",
+    "label": "Parakeet Unified 0.6B",
+    "shortLabel": "Parakeet Unified",
+    "description": "NVIDIA's newest English Parakeet: cleaner punctuation than v2 and a smaller download.",
+    "approxMb": 445,
     "languages": "English",
-    "speedRating": 5,
+    "speedRating": 4,
     "accuracyRating": 5,
     "recommended": true,
+    "quantization": "int4",
+    "runtime": "onnx",
+    "files": [
+      {
+        "path": "encoder-model.q4.onnx",
+        "bytes": 435936308,
+        "sha256": "fff85412aeeaead202b546697396573c957f5731da812eb9b611fc135195fc23"
+      },
+      {
+        "path": "decoder_joint-model.int8.onnx",
+        "bytes": 8995073,
+        "sha256": "26a9f0ffb682cf2a712ac86e2e11b6da932f9860f70dc996841cba6392010b55"
+      },
+      {
+        "path": "preprocessor.onnx",
+        "bytes": 136430,
+        "sha256": "e931b8a8361bfbda004ef8b21378049f7199faea6f99320058f89983eda05bfe",
+        "saveAs": "nemo128.onnx"
+      },
+      {
+        "path": "vocab.txt",
+        "bytes": 8952,
+        "sha256": "dc0b4584ab2e4ddbf888425c076c61b736e7356a015250db7d307e6f1a8188ff"
+      }
+    ]
+  },
+  {
+    "id": "parakeet-tdt-0.6b-int8",
+    "hfRepo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+    "label": "Parakeet TDT 0.6B v2",
+    "shortLabel": "Parakeet v2",
+    "description": "Previous default. Fastest choice on computers without a supported graphics card.",
+    "approxMb": 660,
+    "languages": "English",
+    "speedRating": 5,
+    "accuracyRating": 4,
     "quantization": "int8",
-    "runtime": "onnx"
+    "runtime": "onnx",
+    "revision": "f30bb8fa4f0001aad62d645f4d5400ed44fbc376",
+    "files": [
+      {
+        "path": "encoder-model.int8.onnx",
+        "bytes": 652184014,
+        "sha256": "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155"
+      },
+      {
+        "path": "decoder_joint-model.int8.onnx",
+        "bytes": 8998286,
+        "sha256": "a449f49acd68979d418651dd2dcb737cc0f1bf0225e009e29ee326354edbf7d3"
+      },
+      {
+        "path": "nemo128.onnx",
+        "bytes": 139764,
+        "sha256": "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f"
+      },
+      {
+        "path": "vocab.txt",
+        "bytes": 9384,
+        "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
+      },
+      {
+        "path": "config.json",
+        "bytes": 97,
+        "sha256": "666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466"
+      }
+    ]
+  },
+  {
+    "id": "parakeet-ultra-0.6b",
+    "hfRepo": "drakulavich/parakeet-tdt-0.6b-ultra-onnx",
+    "revision": "2358d15a9854003c81547067b9f619c64c2696cd",
+    "label": "Parakeet Ultra 0.6B (Multilingual)",
+    "shortLabel": "Parakeet Ultra",
+    "description": "English plus 24 European languages, detected automatically. Moondream's improved Parakeet v3.",
+    "approxMb": 730,
+    "languages": "25 Languages",
+    "speedRating": 4,
+    "accuracyRating": 4,
+    "quantization": "int8",
+    "runtime": "onnx",
+    "files": [
+      {
+        "path": "encoder-model.int8.onnx",
+        "bytes": 655248516,
+        "sha256": "8124da5362adb8d340a02c0a7a4d5f02946592401651a3f3e75beb6f245181f1"
+      },
+      {
+        "path": "decoder_joint-model.onnx",
+        "bytes": 72520893,
+        "sha256": "87cdaae0a1102f6be1cb2bb45d6a7d4d914b23b764d5fba704a82960f988f958"
+      },
+      {
+        "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+        "revision": "f30bb8fa4f0001aad62d645f4d5400ed44fbc376",
+        "path": "nemo128.onnx",
+        "bytes": 139764,
+        "sha256": "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f"
+      },
+      {
+        "path": "vocab.txt",
+        "bytes": 93939,
+        "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+      }
+    ]
+  },
+  {
+    "id": "whisper-base.en",
+    "hfRepo": "onnx-community/whisper-base.en",
+    "label": "Whisper Base (English)",
+    "shortLabel": "Whisper Base",
+    "description": "Small download for older computers. Makes noticeably more mistakes than Parakeet.",
+    "approxMb": 140,
+    "languages": "English",
+    "speedRating": 4,
+    "accuracyRating": 2,
+    "quantization": "int8",
+    "runtime": "transformers"
   },
   {
     "id": "parakeet-tdt-0.6b-v3-int8",
@@ -24,20 +140,22 @@
     "speedRating": 5,
     "accuracyRating": 5,
     "quantization": "int8",
-    "runtime": "onnx"
+    "runtime": "onnx",
+    "retired": true
   },
   {
     "id": "whisper-large-v3-turbo",
     "hfRepo": "onnx-community/whisper-large-v3-turbo",
     "label": "Whisper Large v3 Turbo",
     "shortLabel": "Whisper v3 Turbo",
-    "description": "Pruned 4-layer Whisper Large v3 — strong technical jargon & 99 languages (ideal with GPU).",
+    "description": "Pruned 4-layer Whisper Large v3 — strongest Whisper for technical jargon; best on a fast CPU.",
     "approxMb": 820,
-    "languages": "99 Languages",
+    "languages": "English",
     "speedRating": 3,
     "accuracyRating": 5,
     "quantization": "int8",
-    "runtime": "transformers"
+    "runtime": "transformers",
+    "retired": true
   },
   {
     "id": "whisper-small.en",
@@ -50,20 +168,8 @@
     "speedRating": 3,
     "accuracyRating": 4,
     "quantization": "int8",
-    "runtime": "transformers"
-  },
-  {
-    "id": "whisper-base.en",
-    "hfRepo": "onnx-community/whisper-base.en",
-    "label": "Whisper Base (English)",
-    "shortLabel": "Whisper Base",
-    "description": "Balanced everyday footprint with solid accuracy for technical terminology.",
-    "approxMb": 140,
-    "languages": "English",
-    "speedRating": 4,
-    "accuracyRating": 3,
-    "quantization": "int8",
-    "runtime": "transformers"
+    "runtime": "transformers",
+    "retired": true
   },
   {
     "id": "whisper-tiny.en",
@@ -76,7 +182,8 @@
     "speedRating": 5,
     "accuracyRating": 2,
     "quantization": "int8",
-    "runtime": "transformers"
+    "runtime": "transformers",
+    "retired": true
   },
   {
     "id": "moonshine-tiny",
@@ -89,6 +196,7 @@
     "speedRating": 5,
     "accuracyRating": 3,
     "quantization": "int8",
-    "runtime": "transformers"
+    "runtime": "transformers",
+    "retired": true
   }
 ]

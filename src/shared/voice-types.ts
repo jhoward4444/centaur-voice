@@ -7,7 +7,9 @@
 // on both Windows and macOS with zero dependency on any external app or daemon.
 
 export type BuiltinVoiceModelId =
+  | 'parakeet-unified-en-0.6b'
   | 'parakeet-tdt-0.6b-int8'
+  | 'parakeet-ultra-0.6b'
   | 'parakeet-tdt-0.6b-v3-int8'
   | 'whisper-large-v3-turbo'
   | 'whisper-small.en'
@@ -32,6 +34,16 @@ export type VoicePillIdleStyle = 'hairline' | 'micro' | 'expanded' | 'hidden';
 export type VoicePillSurface = 'obsidian' | 'graphite' | 'glass';
 export type VoiceRecordingState = 'idle' | 'recording' | 'transcribing' | 'error';
 
+/** One exact file of a tested model build. `repo`/`revision` default to the model's own. */
+export interface VoiceModelFile {
+  path: string;
+  bytes: number;
+  sha256: string;
+  saveAs?: string;
+  repo?: string;
+  revision?: string;
+}
+
 export interface VoiceModelDef {
   id: VoiceModelId;
   hfRepo: string;
@@ -43,8 +55,13 @@ export interface VoiceModelDef {
   speedRating: 1 | 2 | 3 | 4 | 5;
   accuracyRating: 1 | 2 | 3 | 4 | 5;
   recommended?: boolean;
-  quantization?: 'int8' | 'fp16' | 'fp32';
+  quantization?: 'int4' | 'int8' | 'fp16' | 'fp32';
   runtime: 'onnx' | 'transformers';
+  /** Pinned commit and files. Publishers do replace weights in place, sometimes with ones that crash on GPUs. */
+  revision?: string;
+  files?: VoiceModelFile[];
+  /** No longer offered, but still listed and usable for people who already downloaded it. */
+  retired?: boolean;
 }
 
 export interface VoiceModelStatus extends VoiceModelDef {
@@ -80,6 +97,13 @@ export interface VoiceTranscribeParams {
   computeDevice?: VoiceComputeDevice;
 }
 
+/** A word (Parakeet) or phrase (Whisper) with its position inside the transcribed clip. */
+export interface VoiceTextSegment {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
 export interface VoiceTranscribeResult {
   rawText: string;
   text: string;
@@ -88,6 +112,8 @@ export interface VoiceTranscribeResult {
   modelId: VoiceModelId;
   mode: VoiceDictationMode;
   activeBackend: string;
+  /** Absent for models that cannot report timestamps (Moonshine). */
+  segments?: VoiceTextSegment[];
 }
 
 export interface VoiceHistoryEntry {
@@ -120,6 +146,8 @@ export interface VoicePreferences {
   playSoundCues: boolean;
   toggleShortcut: string;
   pushToTalkShortcut: string;
+  /** Discards the recording. Only held globally while recording. */
+  cancelShortcut: string;
   pillIdleStyle: VoicePillIdleStyle;
   pillSurface: VoicePillSurface;
   pillAnchor: PillAnchor | null;

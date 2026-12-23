@@ -1,6 +1,6 @@
 // ============================================================
 // MODULE: engine/voice-postprocess
-// Purpose: Pure transcript post-processor for SuperWhisper-style modes (`raw`, `clean`,
+// Purpose: Pure transcript post-processor for the dictation modes (`raw`, `clean`,
 // `prompt`) plus user-defined technical vocabulary and spoken replacement rules (`from -> to`).
 // ============================================================
 // Why pure and dependency-free: runs immediately after ONNX inference in <0.5ms with zero extra
@@ -8,9 +8,18 @@
 
 import type { VoiceDictationMode } from '../shared/voice-types.js';
 
-const BLANK_MARKER_RE = /\[(BLANK_AUDIO|inaudible|music|silence|applause|laughter)\]|\((blank audio|silence|music)\)|[♪♫]+/gi;
-const FILLER_RE = /\b(?:um+|uh+|er+|ah+|hmm+)\b[,\s]*/gi;
-const STUTTER_RE = /\b([a-z]{1,16})\s+\1\b/gi;
+/** Sound descriptions such as "[BLANK_AUDIO]", "(dramatic music)" or "[ Cheers and applause ]". */
+const BLANK_MARKER_RE =
+  /[[(]\s*(?:[a-z]+\s+){0,3}(?:blank[_ ]audio|inaudible|music|silence|applause|laughter|laughs|cheering)(?:\s+[a-z]+){0,2}\s*[\])]|[♪♫]+/gi;
+const FILLER_RE = /\b(?:[Uu]+[Mm]+|[Uu]+[Hh]+|[Ee]r+|[Aa]h+|[Hh]mm+)\b[,\s]*/g;
+/** Only words that are never doubled on purpose; "had had", "that that" and "very very" are real speech. */
+const STUTTER_RE = /\b(i|a|an|the|to|of|and|we|my|it|for|with)(?:\s+\1\b(?!['’-]))+/gi;
+const COMMA_STUTTER_RE = /\b(i|a|an|the|and)(?:,\s+\1\b(?!['’-]))+/gi;
+/** "new line" is a command unless it is being talked about ("a new line item", "the new line of shoes"). */
+const NOT_A_COMMAND_BEFORE = "(?<!\\b(?:a|an|the|this|that|these|those|each|every|another|any|one|our|my|your|their|its|brand|whole|entire)\\s)";
+const NOT_A_COMMAND_AFTER = '(?!\\s+(?:items?|of|characters?|breaks?|commands?|is|was|has)\\b)';
+const NEW_PARAGRAPH_RE = new RegExp(`${NOT_A_COMMAND_BEFORE}\\b(?:new|next) paragraph\\b${NOT_A_COMMAND_AFTER}[.,]?\\s*`, 'gi');
+const NEW_LINE_RE = new RegExp(`${NOT_A_COMMAND_BEFORE}\\bnew line\\b${NOT_A_COMMAND_AFTER}[.,]?\\s*`, 'gi');
 
 /** Known Whisper/Moonshine phantom phrases emitted on quiet room tone or dead air. */
 const SILENCE_HALLUCINATIONS = new Set([
@@ -86,12 +95,17 @@ function capitalizeSentences(input: string): string {
 function cleanDictation(text: string): string {
   let out = text
     .replace(FILLER_RE, ' ')
-    .replace(/\bnew paragraph\b[.,]?\s*/gi, '\n\n')
-    .replace(/\bnext paragraph\b[.,]?\s*/gi, '\n\n')
-    .replace(/\bnew line\b[.,]?\s*/gi, '\n')
+    .replace(NEW_PARAGRAPH_RE, '\n\n')
+    .replace(NEW_LINE_RE, '\n')
     .replace(STUTTER_RE, '$1')
+    .replace(COMMA_STUTTER_RE, '$1')
     .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\s+([,.;!?])/g, '$1');
+    // Removing a filler can strand its punctuation: "the prompt, um. Is" -> "the prompt,. Is".
+    .replace(/[,;]\s*([.!?])/g, '$1')
+    .replace(/([.!?,])\s+[.,](?=\s|$)/g, '$1')
+    .replace(/^\s*[,.;]\s+/, '')
+    .replace(/\s+([,.;!?])(?=\s|$)/g, '$1')
+    .replace(/[,;]\s*$/, '');
   out = capitalizeSentences(out);
   if (out.length > 0 && !/[.!?:"')\]\n]$/.test(out)) out += '.';
   return out;

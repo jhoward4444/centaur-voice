@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Mic, Settings, X } from 'lucide-react';
 import { VoiceAudioRecorder, formatMicError } from '../../audio/audio-recorder.js';
 import { LiveDictationQueue } from '../../audio/live-dictation-queue.js';
-import { splitPcm16Base64AtPauses } from '../../audio/voice-chunk-split.js';
+import { SoundWatch, emptyDictationMessage, micLostMessage, type OpenedMic } from '../../audio/mic-notices.js';
+import { postprocessVoiceTranscript } from '../../engine/voice-postprocess.js';
 import type { PillInitPayload, PillVisualMode } from '../../shared/ipc-channels.js';
 import type {
   VoiceDictationMode,
   VoicePillSurface,
   VoicePillUiState,
   VoicePreferences,
-  VoiceTranscribeResult,
 } from '../../shared/voice-types.js';
 import { CentaurHornIcon } from './CentaurHornIcon.js';
 import { VoiceWaveformBars } from './VoiceWaveformBars.js';
@@ -37,11 +37,6 @@ function getPillSurfaceStyle(surface: VoicePillSurface | undefined, strongBorder
   };
 }
 
-interface BufferedAudio {
-  audioPcm16Base64: string;
-  sampleRate: number;
-}
-
 interface ScreenshotOverrideState {
   visualMode: PillVisualMode;
   uiState: Partial<VoicePillUiState>;
@@ -65,6 +60,7 @@ export const PillApp: React.FC = () => {
   const [initData, setInitData] = useState<PillInitPayload | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [liveLevels, setLiveLevels] = useState<number[]>([]);
+  const [noSound, setNoSound] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [screenshotOverride, setScreenshotOverride] = useState<ScreenshotOverrideState | null>(null);
   const [modeTooltipVisible, setModeTooltipVisible] = useState(false);
@@ -72,7 +68,10 @@ export const PillApp: React.FC = () => {
 
   const recorderRef = useRef<VoiceAudioRecorder>(new VoiceAudioRecorder());
   const queueRef = useRef<LiveDictationQueue | null>(null);
-  const lastAudioRef = useRef<BufferedAudio | null>(null);
+  const lastAudioRef = useRef<Float32Array | null>(null);
+  const micRef = useRef<OpenedMic | null>(null);
+  const deviceLostRef = useRef(false);
+  const stopRef = useRef<() => Promise<void>>(async () => {});
   const sessionTokenRef = useRef(0);
   const recordingActiveRef = useRef(false);
   const prefsRef = useRef<VoicePreferences | null>(null);
@@ -97,61 +96,16 @@ export const PillApp: React.FC = () => {
     return Date.now() < suppressClickUntilRef.current;
   }, []);
 
-  const transcribeBufferedAudio = useCallback(
-    async (audio: BufferedAudio, token: number, statusPrefix: string): Promise<VoiceTranscribeResult | null> => {
-      const approxDurationMs = Math.round(((audio.audioPcm16Base64.length * 3) / 8 / audio.sampleRate) * 1000);
-      const MAX_PCM_BASE64_BYTES = 26 * 1024 * 1024;
-      const chunks =
-        audio.audioPcm16Base64.length > MAX_PCM_BASE64_BYTES || approxDurationMs > 20_000
-          ? splitPcm16Base64AtPauses(audio.audioPcm16Base64, audio.sampleRate, {
-              minChunkSec: 12,
-              maxChunkSec: 25,
-            })
-          : [{ audioPcm16Base64: audio.audioPcm16Base64, durationMs: approxDurationMs }];
-
-      if (chunks.length <= 1) {
-        const res = await window.centaurPill.transcribeSegment(audio.audioPcm16Base64, audio.sampleRate);
-        if (sessionTokenRef.current !== token) return null;
-        return res;
-      }
-
-      const texts: string[] = [];
-      const rawTexts: string[] = [];
-      let totalDurationMs = 0;
-      let totalInferenceMs = 0;
-      let lastRes: VoiceTranscribeResult | null = null;
-
-      for (let i = 0; i < chunks.length; i += 1) {
-        if (sessionTokenRef.current !== token) return null;
-        void window.centaurPill.reportState({
-          recordingState: 'transcribing',
-          statusMessage: `${statusPrefix} ${i + 1}/${chunks.length}…`,
-          errorMessage: null,
-          hasRetryableAudio: true,
-        });
-        const chunk = chunks[i]!;
-        const res = await window.centaurPill.transcribeSegment(chunk.audioPcm16Base64, audio.sampleRate);
-        if (sessionTokenRef.current !== token) return null;
-        if (res.text?.trim()) texts.push(res.text.trim());
-        if (res.rawText?.trim()) rawTexts.push(res.rawText.trim());
-        totalDurationMs += res.durationMs || chunk.durationMs;
-        totalInferenceMs += res.inferenceMs || 1;
-        lastRes = res;
-      }
-
-      if (!lastRes) return null;
-      return {
-        text: texts.join(' ').trim(),
-        rawText: rawTexts.join(' ').trim(),
-        durationMs: totalDurationMs,
-        inferenceMs: Math.max(1, totalInferenceMs),
-        modelId: lastRes.modelId,
-        mode: lastRes.mode,
-        activeBackend: lastRes.activeBackend,
-      };
-    },
-    [],
-  );
+  const createQueue = useCallback((token: number): LiveDictationQueue => {
+    return new LiveDictationQueue(
+      async (audioPcm16Base64, sampleRate) => {
+        if (sessionTokenRef.current !== token) throw new Error('voice-dictation-cancelled');
+        return window.centaurPill.transcribeSegment(audioPcm16Base64, sampleRate);
+      },
+      (rawText) =>
+        postprocessVoiceTranscript(rawText, prefsRef.current?.mode ?? 'clean', prefsRef.current?.customVocabulary ?? []),
+    );
+  }, []);
 
   const startRecordingSession = useCallback(async (reportStartToMain: boolean) => {
     if (recordingActiveRef.current) return;
@@ -159,6 +113,10 @@ export const PillApp: React.FC = () => {
     const myToken = ++sessionTokenRef.current;
     lastAudioRef.current = null;
     recordingActiveRef.current = true;
+    micRef.current = null;
+    deviceLostRef.current = false;
+    const soundWatch = new SoundWatch();
+    setNoSound(false);
     setLiveLevels([]);
     setModeTooltipVisible(false);
 
@@ -177,17 +135,11 @@ export const PillApp: React.FC = () => {
     }
 
     const prefs = prefsRef.current;
-    const modelId = prefs?.selectedModelId ?? 'parakeet-tdt-0.6b-int8';
-    const queue = new LiveDictationQueue(modelId, async (audioPcm16Base64, sampleRate) => {
-      if (sessionTokenRef.current !== myToken) {
-        throw new Error('voice-dictation-cancelled');
-      }
-      return window.centaurPill.transcribeSegment(audioPcm16Base64, sampleRate);
-    });
+    const queue = createQueue(myToken);
     queueRef.current = queue;
 
     try {
-      await recorderRef.current.start(
+      const opened = await recorderRef.current.start(
         prefs?.selectedMicDeviceId ?? 'default',
         (levels) => {
           if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) return;
@@ -197,11 +149,19 @@ export const PillApp: React.FC = () => {
           avoidBluetoothMic: prefs?.avoidBluetoothMic !== false,
           workletUrl: './voice-capture-worklet.js',
           onFloat16kFrame: (frame) => {
-            if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) return;
+            // Not gated on recordingActiveRef: the tail captured just after Stop still belongs here.
+            if (sessionTokenRef.current !== myToken) return;
             queue.pushFrame(frame);
+            setNoSound(soundWatch.push(frame));
+          },
+          onDeviceLost: () => {
+            if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) return;
+            deviceLostRef.current = true;
+            void stopRef.current();
           },
         },
       );
+      if (sessionTokenRef.current === myToken) micRef.current = opened;
 
       if (sessionTokenRef.current !== myToken || !recordingActiveRef.current) {
         queue.cancel();
@@ -224,7 +184,7 @@ export const PillApp: React.FC = () => {
         heldText: null,
       });
     }
-  }, []);
+  }, [createQueue]);
 
   const stopAndTranscribe = useCallback(async () => {
     if (!recordingActiveRef.current) return;
@@ -251,41 +211,10 @@ export const PillApp: React.FC = () => {
 
     if (sessionTokenRef.current !== myToken) return;
 
-    lastAudioRef.current = recorded
-      ? { audioPcm16Base64: recorded.audioPcm16Base64, sampleRate: recorded.sampleRate }
-      : null;
+    lastAudioRef.current = recorded?.samples ?? null;
 
     try {
-      let result: VoiceTranscribeResult | null = null;
-
-      if (queue && queue.dispatchedCount > 0) {
-        result = await queue.finalize((remaining, total) => {
-          if (sessionTokenRef.current !== myToken) return;
-          const step = Math.max(1, total - remaining + 1);
-          void window.centaurPill.reportState({
-            recordingState: 'transcribing',
-            statusMessage: `Finishing ${step}/${total}…`,
-            errorMessage: null,
-            hasRetryableAudio: Boolean(lastAudioRef.current),
-          });
-        });
-
-        if (sessionTokenRef.current !== myToken) return;
-
-        if (!result && recorded) {
-          result = await transcribeBufferedAudio(
-            { audioPcm16Base64: recorded.audioPcm16Base64, sampleRate: recorded.sampleRate },
-            myToken,
-            'Transcribing',
-          );
-        }
-      } else if (recorded) {
-        result = await transcribeBufferedAudio(
-          { audioPcm16Base64: recorded.audioPcm16Base64, sampleRate: recorded.sampleRate },
-          myToken,
-          'Transcribing',
-        );
-      } else {
+      if (!recorded || !queue) {
         const message =
           stopError instanceof Error
             ? stopError.message
@@ -301,7 +230,27 @@ export const PillApp: React.FC = () => {
         return;
       }
 
+      const result = await queue.finalize();
       if (sessionTokenRef.current !== myToken) return;
+      const micLost = deviceLostRef.current;
+      const gotWords = Boolean(result?.text.trim());
+
+      if (!gotWords) {
+        const message = micLost
+          ? micLostMessage(0, false)
+          : emptyDictationMessage((recorded.samples.length / 16_000) * 1000, micRef.current);
+        if (message) {
+          void window.centaurPill.reportState({
+            recordingState: 'error',
+            startedAtMs: null,
+            statusMessage: null,
+            errorMessage: message,
+            hasRetryableAudio: true,
+            heldText: null,
+          });
+          return;
+        }
+      }
 
       if (!result) {
         void window.centaurPill.reportState({
@@ -316,6 +265,16 @@ export const PillApp: React.FC = () => {
       }
 
       await window.centaurPill.completeDictation(result);
+      if (micLost && sessionTokenRef.current === myToken) {
+        // heldText is left out on purpose: text that could not be pasted must stay available.
+        void window.centaurPill.reportState({
+          recordingState: 'error',
+          startedAtMs: null,
+          statusMessage: null,
+          errorMessage: micLostMessage(result.durationMs, true),
+          hasRetryableAudio: false,
+        });
+      }
     } catch (err) {
       if (sessionTokenRef.current !== myToken) return;
       const message = err instanceof Error ? err.message : String(err);
@@ -328,7 +287,9 @@ export const PillApp: React.FC = () => {
         heldText: null,
       });
     }
-  }, [transcribeBufferedAudio]);
+  }, []);
+
+  stopRef.current = stopAndTranscribe;
 
   const cancelRecordingSession = useCallback((notifyMain: boolean) => {
     sessionTokenRef.current += 1;
@@ -622,9 +583,9 @@ export const PillApp: React.FC = () => {
     });
 
     try {
-      const result = await transcribeBufferedAudio(audio, myToken, 'Retrying');
+      const result = await createQueue(myToken).transcribeAll(audio);
       if (sessionTokenRef.current !== myToken) return;
-      if (!result) {
+      if (!result?.text.trim()) {
         void window.centaurPill.reportState({
           recordingState: 'error',
           startedAtMs: null,
@@ -648,7 +609,7 @@ export const PillApp: React.FC = () => {
         heldText: null,
       });
     }
-  }, [shouldSuppressClick, transcribeBufferedAudio]);
+  }, [shouldSuppressClick, createQueue]);
 
   const handleResetMic = useCallback(async () => {
     if (shouldSuppressClick()) return;
@@ -674,6 +635,7 @@ export const PillApp: React.FC = () => {
   const isStaticScreenshot = Boolean(screenshotOverride);
   const waveformLevels =
     isStaticScreenshot && effectiveUiState.levels.length > 0 ? effectiveUiState.levels : liveLevels;
+  const showNoSound = isStaticScreenshot ? effectiveUiState.levels.length === 0 : noSound;
   const canRetry = Boolean(effectiveUiState.hasRetryableAudio && lastAudioRef.current);
 
   return (
@@ -774,8 +736,16 @@ export const PillApp: React.FC = () => {
               onClick={handleStopFromPill}
               className="flex h-[28px] flex-1 cursor-pointer items-center justify-start gap-[6px] rounded-full px-[4px] transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
             >
-              <CentaurHornIcon size={18} showWaves={false} className="text-[#f4f4f5]" />
-              <VoiceWaveformBars levels={waveformLevels} staticMode={isStaticScreenshot} />
+              {showNoSound ? (
+                <span className="flex-1 whitespace-nowrap text-left text-[11px] font-medium text-[#fbbf24]">
+                  No sound
+                </span>
+              ) : (
+                <>
+                  <CentaurHornIcon size={18} showWaves={false} className="text-[#f4f4f5]" />
+                  <VoiceWaveformBars levels={waveformLevels} staticMode={isStaticScreenshot} />
+                </>
+              )}
               <span className="pill-mono w-[32px] shrink-0 text-left text-[11px] font-medium tabular-nums text-[#e4e4e7]">
                 {formatElapsed(effectiveUiState.startedAtMs, nowMs)}
               </span>

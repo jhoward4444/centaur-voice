@@ -26,6 +26,8 @@ export function isVoiceComputeDevice(value: unknown): value is VoiceComputeDevic
 
 /** Uses physical-core heuristic capped at 16 threads so CPU ONNX runs fast without starving UI. */
 export function getOptimalCpuThreads(): number {
+  const override = Number(process.env.CENTAUR_VOICE_CPU_THREADS);
+  if (Number.isInteger(override) && override > 0) return override;
   const logical = Math.max(1, os.cpus().length);
   return Math.min(Math.max(2, Math.floor(logical / 2)), 16);
 }
@@ -68,10 +70,13 @@ export async function loadParakeetWithComputeDevice(
     if (device === 'gpu' && probe.webgpu) candidates.push({ ep: 'webgpu', label: 'GPU (WebGPU)' });
     for (const c of candidates) {
       try {
-        const runner = await loadParakeetOnnxSession(modelDir, {
-          executionProviders: [c.ep as 'cpu', 'cpu'],
-          intraOpNumThreads: threads,
-        });
+        const runner = await loadParakeetOnnxSession(
+          modelDir,
+          { executionProviders: [c.ep as 'cpu', 'cpu'], intraOpNumThreads: threads },
+          c.ep === 'dml',
+        );
+        // Pay the one-time graph compile now (and prove the GPU works) instead of on the first dictation.
+        if (c.ep === 'dml') await runner(new Float32Array(16_000));
         return { runner, backend: c.label };
       } catch {
         // Fall through cleanly to next GPU provider or multi-threaded CPU.
@@ -102,7 +107,7 @@ export async function loadTransformersWithComputeDevice(
     const probe = await probeVoiceGpuBackends();
     const candidates: Array<{ dev: string; label: string }> = [];
     if (probe.cuda) candidates.push({ dev: 'cuda', label: 'GPU (CUDA)' });
-    if (probe.dml) candidates.push({ dev: 'dml', label: 'GPU (DirectML)' });
+    // DirectML is deliberately excluded: Moonshine returns garbled text and Whisper crashes on it.
     if (device === 'gpu' && probe.webgpu) candidates.push({ dev: 'webgpu', label: 'GPU (WebGPU)' });
     for (const c of candidates) {
       try {
@@ -119,6 +124,7 @@ export async function loadTransformersWithComputeDevice(
   const runner = await mod.pipeline('automatic-speech-recognition', hfRepo, {
     dtype: 'q8',
     device: 'cpu',
+    session_options: { intraOpNumThreads: getOptimalCpuThreads() },
   });
   return { runner, backend: formatCpuBackendLabel() };
 }

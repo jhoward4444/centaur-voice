@@ -69,23 +69,23 @@ Define these exact CSS variables in `src/renderer/styles/tokens.css`:
 ┌──────────────────────┬───────────────────────────────────────────────────────────┐
 │  [≡] Centaur Voice   │  Models                                               [×] │
 │                      ├───────────────────────────────────────────────────────────┤
-│  ● General           │  Active Model              [ Parakeet TDT 0.6B v2    ▾ ]  │
+│  ● General           │  Active Model              [ Parakeet Unified        ▾ ]  │
 │  ● Models        ◄   │  Used for all dictations. Switches instantaneously.       │
 │  ● Vocabulary        │  ───────────────────────────────────────────────────────  │
 │  ● Shortcuts         │  Acceleration     [ Auto ] [ GPU ] [ CPU ]   CPU · 8 thr  │
 │  ● History           │  ───────────────────────────────────────────────────────  │
 │                      │  AVAILABLE MODELS                                         │
 │                      │                                                           │
-│                      │  Parakeet TDT 0.6B v2  [Recommended] [INT8]       630 MB  │
+│                      │  Parakeet Unified 0.6B  [Recommended] [INT4]       445 MB  │
 │                      │  Fastest local English accuracy (~6% WER).      [Active]  │
 │                      │  ───────────────────────────────────────────────────────  │
-│                      │  Whisper Large v3 Turbo  [99 Langs] [INT8]        820 MB  │
+│                      │  Parakeet Ultra 0.6B  [25 Languages] [INT8]        730 MB  │
 │                      │  Strong multilingual & technical jargon.      [Download]  │
 │                      │  ───────────────────────────────────────────────────────  │
 │                      │  Whisper Base (English)  [INT8]                   140 MB  │
 │  ──────────────────  │  ████████████░░░░░░░░░░  54% · 76 / 140 MB      [Cancel]  │
 │  ● Ready · Alt+Space │  ───────────────────────────────────────────────────────  │
-│  Parakeet v2         │  Models folder: ...\CentaurVoice\models  [Open] [+ Custom]│
+│  Parakeet Unified    │  Models folder: ...\CentaurVoice\models  [Open] [+ Custom]│
 └──────────────────────┴───────────────────────────────────────────────────────────┘
    176px Sidebar                        544px Scrollable Content Pane
 ```

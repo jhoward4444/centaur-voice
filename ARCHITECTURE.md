@@ -115,7 +115,7 @@ Your `electron-builder.yml` **MUST** configure:
        LSUIElement: true
        NSMicrophoneUsageDescription: "Centaur Voice uses your microphone strictly for local on-device speech dictation."
    ```
-   *(Notice `LSUIElement: true` on macOS — that is Apple's native Info.plist key for Menu-Bar-only apps like SuperWhisper so no Dock icon ever flashes even for a millisecond on launch!)*
+   *(Notice `LSUIElement: true` on macOS — that is Apple's native Info.plist key for Menu-Bar-only apps so no Dock icon ever flashes even for a millisecond on launch!)*
 
 ---
 

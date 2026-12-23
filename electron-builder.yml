@@ -15,6 +15,9 @@ files:
   - "!**/node_modules/koffi/build/koffi/musl_*/**/*"
   - "!**/node_modules/koffi/build/koffi/freebsd_*/**/*"
   - "!**/node_modules/koffi/build/koffi/openbsd_*/**/*"
+extraResources:
+  - LICENSE
+  - THIRD-PARTY-NOTICES.txt
 asar: true
 asarUnpack:
   - "**/node_modules/koffi/**"
@@ -27,6 +30,9 @@ win:
       arch: [x64]
   icon: build/icon.ico
   files:
+    # A list with only exclusions makes electron-builder pack the whole project folder.
+    - package.json
+    - dist/**/*
     - "!**/node_modules/onnxruntime-node/bin/*/darwin/**/*"
     - "!**/node_modules/onnxruntime-node/bin/*/win32/arm64/**/*"
     - "!**/node_modules/koffi/build/koffi/darwin_*/**/*"
@@ -52,6 +58,9 @@ mac:
       arch: [arm64, x64]
   icon: build/icon.png
   files:
+    # A list with only exclusions makes electron-builder pack the whole project folder.
+    - package.json
+    - dist/**/*
     - "!**/node_modules/onnxruntime-node/bin/*/win32/**/*"
     - "!**/node_modules/koffi/build/koffi/win32_*/**/*"
   extendInfo:

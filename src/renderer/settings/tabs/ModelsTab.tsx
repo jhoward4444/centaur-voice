@@ -204,7 +204,7 @@ export function ModelsTab({
           const errMsg = downloadErrors[model.id];
           const isActive = model.installed && prefs.selectedModelId === model.id;
           const isConfirmingDelete = confirmDeleteId === model.id;
-          const isRecommended = model.id === 'parakeet-tdt-0.6b-int8';
+          const isRecommended = model.recommended === true;
           const primaryDownload = isRecommended && !model.installed;
 
           return (

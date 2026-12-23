@@ -82,7 +82,7 @@ export interface WorkerRuntimeState {
 
 function createInitialState(): WorkerRuntimeState {
   return {
-    activeModelId: 'parakeet-tdt-0.6b-int8',
+    activeModelId: 'parakeet-unified-en-0.6b',
     customCatalogPath: null,
     activeDownloads: new Map(),
   };

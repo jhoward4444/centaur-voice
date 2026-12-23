@@ -2,13 +2,13 @@
 
 ## 1. Vision & Core Invariants
 
-**Centaur Voice** is a lightweight, fast, 100% offline, standalone voice dictation application for **Windows** and **macOS** (inspired by SuperWhisper and Wispr Flow).
+**Centaur Voice** is a lightweight, fast, 100% offline, standalone voice dictation application for **Windows** and **macOS**.
 
 It exists as its own completely independent desktop product so the owner can dictate into any application (Cursor, VS Code, Chrome, Slack, Notion, Word, Windows Terminal, or Centaur itself) **even while rebuilding, restarting, or not running Centaur**.
 
 ### Non-Negotiable Product Rules
 1. **Zero Dependency on Centaur, WSL, Ollama, Python, or Cloud APIs:**
-   - Runs 100% natively inside its own Electron desktop process using local ONNX / Transformers.js speech models (`Parakeet TDT 0.6B v2/v3`, `Whisper Large v3 Turbo / Small / Base / Tiny`, `Moonshine Tiny`).
+   - Runs 100% natively inside its own Electron desktop process using local ONNX / Transformers.js speech models (`Parakeet Unified 0.6B`, `Parakeet TDT 0.6B v2`, `Parakeet Ultra 0.6B`, `Whisper Base`).
    - Uses deterministic `<1ms` local post-processing (`Clean`, `Prompt`, `Raw`) + Custom Vocabulary replacements — **zero Ollama, zero external LLM daemon, zero cloud calls**.
 2. **System Tray / Menu Bar Only — Zero Taskbar or Dock Clutter:**
    - **Windows:** `skipTaskbar: true` on ALL windows (both the Floating Pill and the Settings popup). Nothing ever occupies a slot on the Windows bottom taskbar. Lives exclusively in the Windows System Tray (notification area) + Floating Micro-Pill.
@@ -28,7 +28,7 @@ It exists as its own completely independent desktop product so the owner can dic
 The battle-tested speech & audio capture modules have already been extracted cleanly into this repo with zero legacy imports:
 
 - `src/shared/voice-types.ts` — Shared TypeScript types for models, modes, pill states, preferences, history, and OS paste results.
-- `src/engine/models-catalog.json` — Declarative catalog of 7 local speech models (Parakeet v2/v3 INT8, Whisper v3 Turbo/Small/Base/Tiny, Moonshine Tiny) with speed/accuracy metadata.
+- `src/engine/models-catalog.json` — Declarative catalog of 4 offered speech models (Parakeet Unified, Parakeet v2, Parakeet Ultra, Whisper Base), pinned to exact commits + SHA-256, plus `retired` entries shown only while still installed, with speed/accuracy metadata.
 - `src/engine/voice-models.ts` — Model directory resolution (`%LOCALAPPDATA%\CentaurVoice\models` on Windows, `~/Library/Application Support/CentaurVoice/models` on macOS), custom user model extension (`custom-models.json`), streaming HuggingFace downloads with `.part` atomic writes, byte/percent progress callbacks, `AbortSignal` download cancellation, and confined safe deletion.
 - `src/engine/parakeet-onnx.ts` & `src/engine/parakeet-mel.ts` — Native `onnxruntime-node` NeMo Parakeet TDT/CTC decoder.
 - `src/engine/voice-compute.ts` — Hardware acceleration resolver (`auto` / `gpu` / `cpu`) probing CUDA, DirectML, CoreML, and multi-threaded CPU with silent fallback.
@@ -67,6 +67,7 @@ The Floating Pill anchors by `{ centerX, bottomY }` (defaulting to bottom-center
    - Shows:
      - Pulsing `6px` coral-red recording indicator (`#ef4444`)
      - Smooth 12-bar live frequency waveform (`VoiceWaveformBars`) driven at ~60fps from WebAudio `AnalyserNode`
+     - `No sound` in amber instead of the waveform when nothing reaches the microphone for the first 4 seconds (15 seconds after speech)
      - Monospace elapsed timer (`0:04`)
      - **Stop & Transcribe click target** (clicking the waveform/stop area finishes & pastes)
      - **Cancel `×` button** (discards recording without pasting; `Escape` key when appropriate or cancel action also aborts cleanly).
@@ -77,7 +78,9 @@ The Floating Pill anchors by `{ centerX, bottomY }` (defaulting to bottom-center
    - If `autoPaste` is toggled **Off**, OR macOS Accessibility paste permission isn't granted yet, OR an error occurred:
      - Expands cleanly upward above the pill bar showing the scrollable 3-line transcript preview (or concise error message) with compact action buttons:
        - Held transcript: **`Paste`**, **`Copy`**, **`Dismiss`**
-       - Error state: **`Retry`** (re-runs transcription on the buffered audio without re-speaking!), **`Reset Mic`**, **`Dismiss`**.
+       - A recording longer than 2 seconds that produces no words shows an error naming the microphone; it never ends silently.
+     - If the microphone disconnects mid-recording, recording stops at once, everything up to then is transcribed and pasted, and the card says where it stopped.
+     - Error state: **`Retry`** (re-runs transcription on the buffered audio without re-speaking!), **`Reset Mic`**, **`Dismiss`**.
 
 ---
 
@@ -113,10 +116,10 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Pill Resting Style** dropdown (`Hairline (48×8)` [default], `Micro Capsule`, `Always Expanded`, `Hidden Until Recording`) + `Reset Position` button.
    - **Launch at Startup** switch (`app.setLoginItemSettings`).
 2. **Models (Dropdown Switcher + Download Manager + Extensible Catalog)**
-   - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet TDT 0.6B v2 — 630 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
+   - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet Unified — 445 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
    - **Hardware Acceleration Selector:** Compact segmented control (`Auto`, `GPU`, `CPU`) showing the live active execution provider badge (e.g., `CUDA`, `DirectML`, `Apple Silicon CPU (8 threads)`).
    - **Model Catalog List:** Clean flat rows for every model in `models-catalog.json` (+ any user-added custom models):
-     - Title, `Recommended` subtle pill (only on Parakeet v2), language tag (`English`, `25 Languages`, `99 Languages`), quantization tag (`INT8`), size (`630 MB`), and concise 1-line description + subtle speed/accuracy dots.
+     - Title, `Recommended` subtle pill (only on Parakeet Unified), language tag (`English`, `25 Languages`), quantization tag (`INT8`), size (`445 MB`), and concise 1-line description + subtle speed/accuracy dots.
      - **Not Installed:** Crisp `Download` button.
      - **Downloading:** Inline progress bar (`48% · 302 / 630 MB`) + `Cancel` button (aborts stream & cleans `.part` file).
      - **Installed:** `Active` badge (or `Use` button if not currently selected) + quiet `Remove` button (with inline `Confirm` / `Cancel` guard; if removing the active model, automatically falls back to another installed model).
@@ -132,9 +135,10 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Push-to-Talk (Hold) Shortcut** keycap recorder (hold while speaking, release to transcribe & paste; default `Ctrl+Shift+Space`) + preset chips + clear button.
    - Live registration status / conflict warning if another OS app holds that chord.
 5. **History**
-   - Search filter input + `Clear All` button at top.
+   - Search filter input + `Clear All` button, fixed at the top while the list scrolls. `Clear All` asks for confirmation inline.
    - Local-only history list (persisted in `userData/history.json`, capped at last 100 entries):
      - Timestamp (`2m ago`), Mode tag, Model short label, audio duration & inference speed (`3.4s audio · 180ms`), dictated text, and 1-click **`Copy`** + **`Delete`** buttons.
+     - **`Raw`** toggle on entries where cleanup changed something: shows the text exactly as heard, and `Copy` copies whichever version is shown.
 
 ---
 

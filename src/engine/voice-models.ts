@@ -7,6 +7,7 @@
 // (`%LOCALAPPDATA%\CentaurVoice\models` on Windows, `~/Library/Application Support/CentaurVoice/models`
 // on macOS) and survive app updates without bloating the installer.
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -141,7 +142,7 @@ export function findVoiceModelDir(id: VoiceModelId, root: string = voiceModelsRo
 }
 
 export function listVoiceModelsStatus(root: string = voiceModelsRoot()): VoiceModelStatus[] {
-  return getVoiceModelCatalog().map((m) => {
+  const statuses = getVoiceModelCatalog().map((m) => {
     let sizeBytes = 0;
     for (const candidate of repoCachePaths(root, m.hfRepo, m.id)) {
       const real = confinedRealPath(candidate, root);
@@ -153,6 +154,7 @@ export function listVoiceModelsStatus(root: string = voiceModelsRoot()): VoiceMo
       sizeBytes,
     };
   });
+  return statuses.filter((m) => m.installed || !m.retired);
 }
 
 export function hasAnyInstalledVoiceModel(root: string = voiceModelsRoot()): boolean {
@@ -171,7 +173,45 @@ export function deleteCachedVoiceModel(id: VoiceModelId, root: string = voiceMod
   return removed;
 }
 
-/** Downloads Parakeet ONNX INT8 files or warms Transformers Whisper/Moonshine cache with progress & cancellation. */
+interface ModelDownload {
+  url: string;
+  saveAs: string;
+  bytes: number;
+  sha256?: string;
+}
+
+function resolveUrl(repo: string, revision: string, file: string): string {
+  return `https://huggingface.co/${repo}/resolve/${revision}/${file.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** Built-in models: exactly the files that were tested with this app version. */
+function pinnedDownloads(def: VoiceModelDef): ModelDownload[] {
+  return (def.files ?? []).map((f) => ({
+    url: resolveUrl(f.repo ?? def.hfRepo, f.revision ?? def.revision ?? 'main', f.path),
+    saveAs: f.saveAs ?? f.path,
+    bytes: f.bytes,
+    sha256: f.sha256,
+  }));
+}
+
+/** Custom models: whatever the repository currently offers, preferring INT8 weights. */
+async function listRepoDownloads(hfRepo: string, signal?: AbortSignal): Promise<ModelDownload[]> {
+  const treeSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
+  const treeRes = await fetch(`https://huggingface.co/api/models/${hfRepo}/tree/main`, { signal: treeSignal });
+  if (!treeRes.ok) throw new Error(`Failed to fetch model manifest for ${hfRepo} (${treeRes.status})`);
+  const tree = (await treeRes.json()) as Array<{ path: string; type: string; size?: number }>;
+  const files = tree.filter((f) => f.type === 'file');
+  const hasInt8 = files.some((f) => /int8.*\.onnx$/i.test(f.path));
+  return files
+    .filter(
+      (f) =>
+        /^(vocab.*\.txt|tokens\.txt|config\.json|nemo\d+\.onnx)$/i.test(path.basename(f.path)) ||
+        (hasInt8 ? /int8.*\.onnx$/i.test(f.path) : /\.onnx$/i.test(f.path)),
+    )
+    .map((f) => ({ url: resolveUrl(hfRepo, 'main', f.path), saveAs: f.path, bytes: f.size ?? 0 }));
+}
+
+/** Downloads Parakeet ONNX files or warms Transformers Whisper/Moonshine cache with progress & cancellation. */
 export async function downloadVoiceModelWithProgress(
   modelId: VoiceModelId,
   onProgress?: (info: VoiceModelDownloadProgress) => void,
@@ -212,31 +252,19 @@ export async function downloadVoiceModelWithProgress(
 
   const targetDir = path.join(root, def.id);
   fs.mkdirSync(targetDir, { recursive: true });
-  const treeSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
-  const treeRes = await fetch(`https://huggingface.co/api/models/${def.hfRepo}/tree/main`, { signal: treeSignal });
-  if (!treeRes.ok) throw new Error(`Failed to fetch model manifest for ${def.hfRepo} (${treeRes.status})`);
-  const tree = (await treeRes.json()) as Array<{ path: string; type: string; size?: number }>;
-  const files = tree.filter((f) => f.type === 'file');
-  const hasInt8 = files.some((f) => /int8.*\.onnx$/i.test(f.path));
-  const picked = files.filter(
-    (f) =>
-      /^(vocab.*\.txt|tokens\.txt|config\.json|nemo\d+\.onnx)$/i.test(path.basename(f.path)) ||
-      (hasInt8 ? /int8.*\.onnx$/i.test(f.path) : /\.onnx$/i.test(f.path)),
-  );
+  const picked = def.files ? pinnedDownloads(def) : await listRepoDownloads(def.hfRepo, signal);
   if (picked.length === 0) throw new Error(`No ONNX weights found in ${def.hfRepo}`);
 
-  const totalBytes = picked.reduce((sum, f) => sum + (f.size ?? 0), 0);
+  const totalBytes = picked.reduce((sum, f) => sum + f.bytes, 0);
   let loadedBytes = 0;
   for (const file of picked) {
     if (signal?.aborted) throw new Error('Download cancelled');
-    const safeName = path.basename(file.path);
+    const safeName = path.basename(file.saveAs);
     const dest = path.join(targetDir, safeName);
     const part = `${dest}.part`;
-    const fileRes = await fetch(
-      `https://huggingface.co/${def.hfRepo}/resolve/main/${file.path.split('/').map(encodeURIComponent).join('/')}`,
-      { signal },
-    );
-    if (!fileRes.ok || !fileRes.body) throw new Error(`Download failed for ${file.path} (${fileRes.status})`);
+    const fileRes = await fetch(file.url, { signal });
+    if (!fileRes.ok || !fileRes.body) throw new Error(`Download failed for ${safeName} (${fileRes.status})`);
+    const hash = createHash('sha256');
     const ws = fs.createWriteStream(part);
     const reader = fileRes.body.getReader();
     try {
@@ -249,12 +277,16 @@ export async function downloadVoiceModelWithProgress(
         if (done) break;
         if (value) {
           ws.write(Buffer.from(value));
+          hash.update(value);
           loadedBytes += value.byteLength;
           const percent = totalBytes > 0 ? Math.min(99, Math.round((loadedBytes / totalBytes) * 100)) : 0;
           onProgress?.({ modelId, percent, loadedBytes, totalBytes, file: safeName });
         }
       }
       await new Promise<void>((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); ws.end(); });
+      if (file.sha256 && hash.digest('hex') !== file.sha256) {
+        throw new Error(`${safeName} did not download correctly. Please try again.`);
+      }
       fs.renameSync(part, dest);
     } catch (err) {
       ws.destroy();

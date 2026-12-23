@@ -10,6 +10,7 @@ export interface ShortcutsTabProps {
 }
 
 const TOGGLE_PRESETS = ['Alt+Space', 'Ctrl+Shift+D', 'Alt+Z'] as const;
+const CANCEL_PRESETS = ['Escape', 'Ctrl+Alt+X', 'Ctrl+Shift+Backspace'] as const;
 const PTT_PRESETS = ['Ctrl+Shift+Space', 'Alt+X', 'Ctrl+Alt+Space'] as const;
 
 export function ShortcutsTab({
@@ -19,7 +20,7 @@ export function ShortcutsTab({
 }: ShortcutsTabProps) {
   const { prefs, shortcutStatus, platform } = snapshot;
 
-  const renderStatusLine = (shortcut: string, registered: boolean, error?: string) => {
+  const renderStatusLine = (shortcut: string, registered: boolean, error?: string, readyText = 'Registered globally') => {
     if (!shortcut) {
       return (
         <div className="flex items-center gap-1.5" style={{ fontSize: '11px', color: 'var(--cv-text-muted)' }}>
@@ -45,7 +46,7 @@ export function ShortcutsTab({
           className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: 'var(--cv-status-ready)' }}
         />
-        <span>Registered globally</span>
+        <span>{readyText}</span>
       </div>
     );
   };
@@ -94,6 +95,26 @@ export function ShortcutsTab({
         />
       </SettingRow>
 
+      <SettingRow
+        label="Cancel Recording"
+        description="Discards the recording without transcribing. Avoid Escape if you hit it by accident."
+        align="start"
+        below={renderStatusLine(
+          prefs.cancelShortcut,
+          !shortcutStatus.cancelError,
+          shortcutStatus.cancelError,
+          'Active only while recording',
+        )}
+      >
+        <KeycapRecorder
+          value={prefs.cancelShortcut}
+          presets={CANCEL_PRESETS}
+          platform={platform}
+          onCaptureActiveChange={onCaptureActiveChange}
+          onChange={(cancelShortcut) => void onUpdatePrefs({ cancelShortcut })}
+        />
+      </SettingRow>
+
       <div
         className="pt-3"
         style={{ fontSize: '11.5px', lineHeight: 1.5, color: 'var(--cv-text-muted)' }}
@@ -106,7 +127,7 @@ export function ShortcutsTab({
         <span className="cv-mono" style={{ color: 'var(--cv-text-secondary)' }}>
           Ctrl+Shift+Space
         </span>
-        ). Press <span className="cv-mono">Esc</span> to cancel recording.
+        ). To use plain Escape for Cancel, pick its preset.
       </div>
     </div>
   );

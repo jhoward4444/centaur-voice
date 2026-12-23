@@ -109,6 +109,7 @@ export interface ShortcutRegistrationStatus {
   toggleError?: string;
   pttRegistered: boolean;
   pttError?: string;
+  cancelError?: string;
 }
 
 export interface AddCustomModelInput {
