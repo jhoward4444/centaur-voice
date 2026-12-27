@@ -32,15 +32,18 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 
 ## Features
 
-- **100% Local & Private:** All speech recognition runs on-device via ONNX Runtime (`Parakeet`) and Transformers.js (`Whisper`). Network is only used when you explicitly download a model from Hugging Face.
+- **100% Local & Private:** All speech recognition runs on-device via ONNX Runtime (`Parakeet`) and Transformers.js (`Whisper`). The network is used only to download models you choose from Hugging Face and to check GitHub once a day for a new version, which you can turn off.
 - **Zero Focus Stealing:** The floating pill (`focusable: false`) sits above your apps without stealing focus from your editor, browser, or terminal.
 - **Global Shortcuts & Push-to-Talk:** Toggle recording with `Alt+Space` (`Option+Space` on macOS), hold a Push-to-Talk shortcut, or press `Escape` to cancel an active recording. All three can be changed in **Settings → Shortcuts**.
-- **Instant Auto-Paste:** Pastes directly into your active app (`<1ms` Win32 `SendInput` on Windows, Accessibility `Cmd+V` on macOS) and optionally restores your previous clipboard.
+- **Instant Auto-Paste:** Pastes directly into your active app (`<1ms` Win32 `SendInput` on Windows, Accessibility `Cmd+V` on macOS) and can put back what you had copied before, including images, formatted text and files.
 - **Offline Post-Processing Modes:**
   - **Clean:** Removes filler words, applies punctuation, and capitalizes sentences.
   - **Prompt:** Formats multi-sentence thoughts into a concise lead line + bullet list.
   - **Raw:** Your exact words, with custom vocabulary applied.
 - **End with a Period:** Adds a closing period or question mark when the speech model leaves it off. Skips short phrases and sentences that sound unfinished. On by default, in **Settings → General**.
+- **Press Enter After Pasting:** Sends chat messages without touching the keyboard. Skipped if you switch windows first. Off by default.
+- **Mute Sound While Recording:** Silences music and videos while you talk, then turns them back on. Off by default, because it also silences calls.
+- **Update Notice:** Tells you in the tray menu and Settings when a new version is out. You download and install it yourself.
 - **Custom Vocabulary & History:** Add custom spellings/replacements (e.g. `centar -> Centaur`) and review or copy recent dictations locally.
 - **Bluetooth-Friendly Audio Capture:** Option to prefer dedicated hardware mics over Bluetooth Hands-Free Profile (HFP) so your stereo headphone audio doesn't degrade while dictating.
 
@@ -160,7 +163,7 @@ npm run package:mac   # macOS DMG -> out/package/*.dmg
 
 ## Privacy & Local Storage
 
-- **No telemetry, analytics, or cloud transcription.** Network requests only occur when you explicitly download a speech model from Hugging Face.
+- **No telemetry, analytics, or cloud transcription.** There are two kinds of network request: downloading a speech model you choose from Hugging Face, and asking GitHub once a day for the latest version number. The version check sends nothing about you or your dictations, though GitHub sees your IP address as with any website. Turn it off with **Check for Updates** in Settings → General.
 - **Clipboard note:** Auto-paste uses your OS clipboard. If you have OS cloud clipboard sync enabled (Windows Clipboard Sync or Apple Universal Clipboard), turn off **Keep Copy on Clipboard** in Settings → General so Centaur Voice restores your previous clipboard right after pasting.
 - **Where files live:**
   - Preferences & local dictation history (last 100 entries): Electron `userData` (`%APPDATA%\centaur-voice` on Windows, `~/Library/Application Support/centaur-voice` on macOS).

@@ -144,6 +144,12 @@ export interface VoicePreferences {
   avoidBluetoothMic: boolean;
   autoPaste: boolean;
   keepClipboardCopy: boolean;
+  /** Presses Enter after an automatic paste, to send chat messages hands-free. */
+  pressEnterAfterPaste: boolean;
+  /** Mutes the computer's sound while recording. */
+  muteWhileRecording: boolean;
+  /** Asks GitHub once a day whether a newer version exists. */
+  checkForUpdates: boolean;
   launchAtLogin: boolean;
   playSoundCues: boolean;
   toggleShortcut: string;

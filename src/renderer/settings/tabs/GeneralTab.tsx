@@ -58,7 +58,7 @@ export function GeneralTab({
   onNavigate,
   onRequestAccessibility,
 }: GeneralTabProps) {
-  const { prefs, models, platform, accessibilityGranted, recordingState } = snapshot;
+  const { prefs, models, platform, accessibilityGranted, recordingState, appVersion, availableUpdate } = snapshot;
 
   const [micDevices, setMicDevices] = useState<AudioInputOption[]>([]);
   const [rescanning, setRescanning] = useState(false);
@@ -337,6 +337,17 @@ export function GeneralTab({
       </SettingRow>
 
       <SettingRow
+        label="Mute Sound While Recording"
+        description="Silences music, videos and calls on this computer until you stop."
+      >
+        <Switch
+          checked={prefs.muteWhileRecording}
+          ariaLabel="Mute Sound While Recording"
+          onChange={(muteWhileRecording) => void onUpdatePrefs({ muteWhileRecording })}
+        />
+      </SettingRow>
+
+      <SettingRow
         label="Dictation Mode"
         description={MODE_DESCRIPTIONS[prefs.mode]}
       >
@@ -402,8 +413,19 @@ export function GeneralTab({
       </SettingRow>
 
       <SettingRow
+        label="Press Enter After Pasting"
+        description="Sends the message right away in chat apps."
+      >
+        <Switch
+          checked={prefs.pressEnterAfterPaste}
+          ariaLabel="Press Enter After Pasting"
+          onChange={(pressEnterAfterPaste) => void onUpdatePrefs({ pressEnterAfterPaste })}
+        />
+      </SettingRow>
+
+      <SettingRow
         label="Keep Copy on Clipboard"
-        description="Leave the final transcript on your clipboard after pasting."
+        description="Leave the transcript on your clipboard. When off, what you had copied is put back."
       >
         <Switch
           checked={prefs.keepClipboardCopy}
@@ -455,12 +477,44 @@ export function GeneralTab({
       <SettingRow
         label="Launch at Startup"
         description="Start Centaur Voice silently in the system tray when signing in."
-        noBorder
       >
         <Switch
           checked={prefs.launchAtLogin}
           ariaLabel="Launch at Startup"
           onChange={(launchAtLogin) => void onUpdatePrefs({ launchAtLogin })}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label="Check for Updates"
+        description={
+          availableUpdate
+            ? `Version ${availableUpdate} is available. You have ${appVersion}.`
+            : `Asks GitHub once a day for a newer version. You have ${appVersion}.`
+        }
+        noBorder
+      >
+        {availableUpdate ? (
+          <button
+            type="button"
+            onClick={() => void window.centaurSettings.openUpdatePage()}
+            className="cursor-pointer rounded-[6px] px-2.5 transition-colors duration-100 hover:bg-[#222226] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
+            style={{
+              height: '30px',
+              fontSize: '11.5px',
+              fontWeight: 500,
+              backgroundColor: 'var(--cv-bg-elevated)',
+              border: '1px solid var(--cv-border-default)',
+              color: 'var(--cv-text-primary)',
+            }}
+          >
+            Download
+          </button>
+        ) : null}
+        <Switch
+          checked={prefs.checkForUpdates}
+          ariaLabel="Check for Updates"
+          onChange={(checkForUpdates) => void onUpdatePrefs({ checkForUpdates })}
         />
       </SettingRow>
     </div>

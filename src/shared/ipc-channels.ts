@@ -58,6 +58,7 @@ export const IPC = {
   SETTINGS_COPY_TEXT: 'settings:copy-text',
   SETTINGS_REQUEST_ACCESSIBILITY: 'settings:request-accessibility',
   SETTINGS_SET_SHORTCUT_CAPTURE: 'settings:set-shortcut-capture',
+  SETTINGS_OPEN_UPDATE_PAGE: 'settings:open-update-page',
 } as const;
 
 export type PillVisualMode =
@@ -130,6 +131,9 @@ export interface SettingsSnapshot {
   platform: NodeJS.Platform;
   recordingState: VoiceRecordingState;
   initialSection: SettingsNavSection;
+  appVersion: string;
+  /** The newer version that can be downloaded, if any. */
+  availableUpdate: string | null;
 }
 
 export interface CentaurPillBridge {
@@ -171,6 +175,7 @@ export interface CentaurSettingsBridge {
   copyText(text: string): Promise<void>;
   requestAccessibility(): Promise<boolean>;
   setShortcutCaptureActive(active: boolean): Promise<void>;
+  openUpdatePage(): Promise<void>;
 }
 
 // ============================================================

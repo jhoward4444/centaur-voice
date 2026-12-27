@@ -73,6 +73,7 @@ const settingsBridge: CentaurSettingsBridge = {
   requestAccessibility: () => ipcRenderer.invoke(IPC.SETTINGS_REQUEST_ACCESSIBILITY),
 
   setShortcutCaptureActive: (active: boolean) => ipcRenderer.invoke(IPC.SETTINGS_SET_SHORTCUT_CAPTURE, active),
+  openUpdatePage: () => ipcRenderer.invoke(IPC.SETTINGS_OPEN_UPDATE_PAGE),
 };
 
 contextBridge.exposeInMainWorld('centaurSettings', settingsBridge);

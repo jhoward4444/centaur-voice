@@ -7,7 +7,16 @@
 
 import { execFile as nodeExecFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import type { DesktopPlatformAdapter, PasteResult } from './types.js';
+import type { DesktopPlatformAdapter, PasteOptions, PasteResult } from './types.js';
+
+const PASTE_SCRIPT = 'tell application "System Events" to keystroke "v" using command down';
+/** Presses Return after the paste has landed, unless the user has switched apps by then. */
+const PASTE_THEN_RETURN_SCRIPT = `tell application "System Events"
+  set target to unix id of first process whose frontmost is true
+  keystroke "v" using command down
+  delay 0.15
+  if (unix id of first process whose frontmost is true) is target then key code 36
+end tell`;
 
 export interface DarwinAppLike {
   dock?: {
@@ -22,7 +31,7 @@ export interface DarwinSystemPreferencesLike {
 export type DarwinExecFileFn = (
   file: string,
   args: string[],
-  callback: (error: Error | null) => void,
+  callback: (error: Error | null, stdout?: string) => void,
 ) => void;
 
 export interface DarwinPlatformDeps {
@@ -65,7 +74,7 @@ export class DarwinPlatformAdapter implements DesktopPlatformAdapter {
   private getExecFile(): DarwinExecFileFn {
     if (this.deps.execFile) return this.deps.execFile;
     return (file, args, cb) => {
-      nodeExecFile(file, args, (err) => cb(err));
+      nodeExecFile(file, args, (err, stdout) => cb(err, stdout));
     };
   }
 
@@ -87,7 +96,7 @@ export class DarwinPlatformAdapter implements DesktopPlatformAdapter {
     }
   }
 
-  async pasteClipboardIntoActiveApp(): Promise<PasteResult> {
+  async pasteClipboardIntoActiveApp(opts: PasteOptions = {}): Promise<PasteResult> {
     if (!this.checkAccessibilityPermission(false)) {
       return {
         pasted: false,
@@ -100,7 +109,7 @@ export class DarwinPlatformAdapter implements DesktopPlatformAdapter {
     return new Promise<PasteResult>((resolve) => {
       execFile(
         'osascript',
-        ['-e', 'tell application "System Events" to keystroke "v" using command down'],
+        ['-e', opts.thenEnter ? PASTE_THEN_RETURN_SCRIPT : PASTE_SCRIPT],
         (err) => {
           if (err) {
             const msg = err.message || '';
@@ -124,6 +133,27 @@ export class DarwinPlatformAdapter implements DesktopPlatformAdapter {
   isShortcutKeyPhysicallyDown(_accelerator: string): boolean | null {
     // macOS falls back to tap-toggle for Push-to-Talk without native event tap permissions.
     return null;
+  }
+
+  private runScript(script: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      this.getExecFile()('osascript', ['-e', script], (err, stdout) => (err ? reject(err) : resolve(stdout ?? '')));
+    });
+  }
+
+  async muteSystemAudio(): Promise<(() => Promise<void>) | null> {
+    try {
+      // "missing value" means the output has no mute switch, as with some USB audio interfaces.
+      if ((await this.runScript('output muted of (get volume settings)')).trim() !== 'false') return null;
+      await this.runScript('set volume with output muted');
+      return () => this.unmuteSystemAudio();
+    } catch {
+      return null;
+    }
+  }
+
+  async unmuteSystemAudio(): Promise<void> {
+    await this.runScript('set volume without output muted');
   }
 }
 

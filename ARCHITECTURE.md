@@ -45,9 +45,11 @@ Define a single clean interface in `src/main/platform/types.ts`:
 export interface DesktopPlatformAdapter {
   readonly platform: 'win32' | 'darwin' | 'linux';
   initAppChrome(): void; // e.g., app.dock?.hide() on macOS
-  pasteClipboardIntoActiveApp(): Promise<{ pasted: boolean; accessibilityGranted: boolean; reason?: string }>;
+  pasteClipboardIntoActiveApp(opts?: { thenEnter?: boolean }): Promise<{ pasted: boolean; accessibilityGranted: boolean; reason?: string }>;
   isShortcutKeyPhysicallyDown(accelerator: string): boolean | null; // For true Push-to-Talk hold release
   checkAccessibilityPermission(promptIfNeeded: boolean): boolean;
+  muteSystemAudio(): Promise<(() => Promise<void>) | null>; // Core Audio via koffi on Windows, osascript on macOS
+  unmuteSystemAudio(): Promise<void>;
 }
 ```
 

@@ -59,6 +59,40 @@ describe('platform-darwin', () => {
     expect(execFile).toHaveBeenCalledTimes(1);
   });
 
+  it('presses Return only when asked, and only if the same app is still in front', async () => {
+    const scripts: string[] = [];
+    const adapter = createDarwinPlatformAdapter({
+      systemPreferences: { isTrustedAccessibilityClient: () => true },
+      execFile: (_file, args, cb) => {
+        scripts.push(args[1]!);
+        cb(null);
+      },
+    });
+    await adapter.pasteClipboardIntoActiveApp();
+    await adapter.pasteClipboardIntoActiveApp({ thenEnter: true });
+    expect(scripts[0]).not.toContain('key code 36');
+    expect(scripts[1]).toMatch(/is target then key code 36/);
+  });
+
+  it.each([
+    ['false\n', true],
+    ['true\n', false],
+    ['missing value\n', false],
+  ])('mutes only sound that is on: %j', async (state, mutes) => {
+    const scripts: string[] = [];
+    const adapter = createDarwinPlatformAdapter({
+      execFile: (_file, args, cb) => {
+        scripts.push(args[1]!);
+        cb(null, state);
+      },
+    });
+    const undo = await adapter.muteSystemAudio();
+    expect(undo !== null).toBe(mutes);
+    expect(scripts.includes('set volume with output muted')).toBe(mutes);
+    await undo?.();
+    expect(scripts.includes('set volume without output muted')).toBe(mutes);
+  });
+
   it('reports pasted: false if osascript returns an execution error', async () => {
     const execFile = vi.fn((_file: string, _args: string[], cb: (err: Error | null) => void) => {
       cb(new Error('osascript failed'));

@@ -5,7 +5,8 @@
 // ============================================================
 
 import { createRequire } from 'node:module';
-import type { DesktopPlatformAdapter, PasteResult } from './types.js';
+import type { DesktopPlatformAdapter, PasteOptions, PasteResult } from './types.js';
+import { openDefaultSpeakers } from './win32-audio.js';
 
 const INPUT_KEYBOARD = 1;
 const KEYEVENTF_KEYUP = 0x0002;
@@ -16,6 +17,10 @@ const VK_MENU = 0x12;
 const VK_LWIN = 0x5b;
 const VK_RWIN = 0x5c;
 const VK_V = 0x56;
+const VK_RETURN = 0x0d;
+
+/** Chat boxes handle a paste a moment after the keystroke; an earlier Enter would send an empty message. */
+const ENTER_DELAY_MS = 150;
 
 const MODIFIER_WAIT_VKS = [VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN] as const;
 
@@ -23,6 +28,7 @@ interface Win32Bindings {
   inputSize: number;
   SendInput: (cInputs: number, pInputs: unknown[], cbSize: number) => number;
   GetAsyncKeyState: (vKey: number) => number;
+  GetForegroundWindow: () => number | bigint;
 }
 
 let cachedBindings: Win32Bindings | null = null;
@@ -71,11 +77,13 @@ function getWin32Bindings(): Win32Bindings {
   const user32 = koffi.load('user32.dll');
   const SendInput = user32.func('uint32 __stdcall SendInput(uint32 cInputs, INPUT *pInputs, int cbSize)');
   const GetAsyncKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int vKey)');
+  const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
 
   cachedBindings = {
     inputSize,
     SendInput: (cInputs, pInputs, cbSize) => Number(SendInput(cInputs, pInputs, cbSize)),
     GetAsyncKeyState: (vKey) => Number(GetAsyncKeyState(vKey)),
+    GetForegroundWindow: () => GetForegroundWindow() as number | bigint,
   };
   return cachedBindings;
 }
@@ -210,9 +218,9 @@ export class Win32PlatformAdapter implements DesktopPlatformAdapter {
     return true;
   }
 
-  async pasteClipboardIntoActiveApp(): Promise<PasteResult> {
+  async pasteClipboardIntoActiveApp(opts: PasteOptions = {}): Promise<PasteResult> {
     try {
-      const { inputSize, SendInput, GetAsyncKeyState } = getWin32Bindings();
+      const { inputSize, SendInput, GetAsyncKeyState, GetForegroundWindow } = getWin32Bindings();
 
       // Wait up to 120ms for user's shortcut modifiers (Alt/Shift/Win) to release cleanly
       // so Ctrl+V isn't turned into Alt+Ctrl+V or Shift+Ctrl+V.
@@ -230,6 +238,7 @@ export class Win32PlatformAdapter implements DesktopPlatformAdapter {
         keyInputEvent(VK_CONTROL, KEYEVENTF_KEYUP),
       ];
 
+      const target = GetForegroundWindow();
       const sent = SendInput(events.length, events, inputSize);
       if (sent !== events.length) {
         return {
@@ -237,6 +246,12 @@ export class Win32PlatformAdapter implements DesktopPlatformAdapter {
           accessibilityGranted: true,
           reason: `SendInput injected ${sent}/${events.length} keyboard events.`,
         };
+      }
+      if (opts.thenEnter) {
+        await sleep(ENTER_DELAY_MS);
+        if (GetForegroundWindow() === target) {
+          SendInput(2, [keyInputEvent(VK_RETURN, 0), keyInputEvent(VK_RETURN, KEYEVENTF_KEYUP)], inputSize);
+        }
       }
       return { pasted: true, accessibilityGranted: true };
     } catch (err) {
@@ -256,6 +271,36 @@ export class Win32PlatformAdapter implements DesktopPlatformAdapter {
       return (GetAsyncKeyState(vk) & 0x8000) !== 0;
     } catch {
       return null;
+    }
+  }
+
+  async muteSystemAudio(): Promise<(() => Promise<void>) | null> {
+    try {
+      const speakers = openDefaultSpeakers();
+      if (speakers.isMuted()) {
+        speakers.release();
+        return null;
+      }
+      speakers.setMuted(true);
+      // Keeps hold of these speakers, so plugging in headphones mid-recording can't leave them muted.
+      return async () => {
+        try {
+          speakers.setMuted(false);
+        } finally {
+          speakers.release();
+        }
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async unmuteSystemAudio(): Promise<void> {
+    const speakers = openDefaultSpeakers();
+    try {
+      speakers.setMuted(false);
+    } finally {
+      speakers.release();
     }
   }
 }

@@ -7,7 +7,7 @@ import type { DesktopPlatformAdapter } from './types.js';
 import { createDarwinPlatformAdapter } from './darwin.js';
 import { createWin32PlatformAdapter } from './win32.js';
 
-export type { DesktopPlatformAdapter, PasteResult } from './types.js';
+export type { DesktopPlatformAdapter, PasteOptions, PasteResult } from './types.js';
 
 class LinuxFallbackAdapter implements DesktopPlatformAdapter {
   readonly platform = 'linux' as const;
@@ -29,6 +29,12 @@ class LinuxFallbackAdapter implements DesktopPlatformAdapter {
   isShortcutKeyPhysicallyDown(_accelerator: string): boolean | null {
     return null;
   }
+
+  async muteSystemAudio() {
+    return null;
+  }
+
+  async unmuteSystemAudio() {}
 }
 
 export function createPlatformAdapter(platform: NodeJS.Platform = process.platform): DesktopPlatformAdapter {

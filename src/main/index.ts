@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, clipboard, ipcMain, shell, type BrowserWindow } from 'electron';
+import { app, clipboard as systemClipboard, ClipboardItem, ipcMain, net, shell, type BrowserWindow } from 'electron';
 import {
   IPC,
   type AddCustomModelInput,
@@ -33,7 +33,8 @@ import type {
 } from '../shared/voice-types.js';
 import { getVoiceModelDef } from '../engine/voice-models.js';
 import { AsrBridge } from './asr-bridge.js';
-import { pasteText, tryWriteClipboard } from './paste-text.js';
+import { AudioMuteController } from './audio-mute.js';
+import { pasteText, tryWriteClipboard, wrapClipboard } from './paste-text.js';
 import { PillWindowController } from './pill-window.js';
 import { createPlatformAdapter } from './platform/index.js';
 import { verifyWin32Koffi } from './platform/win32.js';
@@ -42,6 +43,12 @@ import { ShortcutsController } from './shortcuts.js';
 import { HistoryStore } from './stores/history-store.js';
 import { PreferencesStore } from './stores/preferences-store.js';
 import { TrayController } from './tray.js';
+import { RELEASES_PAGE, UpdateChecker } from './update-check.js';
+
+const clipboard = wrapClipboard(
+  systemClipboard,
+  (contents) => new ClipboardItem(contents as ConstructorParameters<typeof ClipboardItem>[0]),
+);
 
 function getFlagValue(flagName: string): string | null {
   const prefix = `--${flagName}=`;
@@ -222,6 +229,14 @@ if (gotSingleInstanceLock) {
     const pillWin = new PillWindowController();
     let tray: TrayController | null = null;
 
+    const audioMute = new AudioMuteController(platformAdapter, userDataDir);
+    const updateChecker = new UpdateChecker(
+      app.getVersion(),
+      (url, init) => net.fetch(url, init),
+      () => broadcastAll(),
+    );
+    const openUpdatePage = () => void shell.openExternal(RELEASES_PAGE);
+
     const shortcuts = new ShortcutsController(platformAdapter, {
       getRecordingState: () => recordingState,
       onStartRecording: (trigger) => startRecording(trigger),
@@ -276,12 +291,15 @@ if (gotSingleInstanceLock) {
         platform: process.platform,
         recordingState,
         initialSection: settingsWin.getInitialSection(),
+        appVersion: app.getVersion(),
+        availableUpdate: isCaptureScreenshots ? '9.9.9' : updateChecker.getAvailable(),
       };
     }
 
     function broadcastAll(): void {
       const prefs = prefsStore.get();
       shortcuts.setCancelActive(recordingState === 'recording');
+      void audioMute.setActive(recordingState === 'recording' && prefs.muteWhileRecording);
       pillWin.updateState({
         recordingState,
         heldText,
@@ -294,6 +312,7 @@ if (gotSingleInstanceLock) {
         prefs,
         recordingState,
         modelsSnapshot,
+        availableUpdate: updateChecker.getAvailable(),
       });
     }
 
@@ -514,7 +533,9 @@ if (gotSingleInstanceLock) {
 
         const prefs = prefsStore.get();
         const text = result.text;
-        const textToPaste = /\s$/.test(text) ? text : `${text} `;
+        const pressEnter = prefs.pressEnterAfterPaste;
+        // The space keeps back-to-back dictations apart; a message about to be sent doesn't need it.
+        const textToPaste = pressEnter ? text.trimEnd() : /\s$/.test(text) ? text : `${text} `;
         let pastedExternally = false;
         let accessibilityGranted = platformAdapter.checkAccessibilityPermission(false);
         let reason: string | null = null;
@@ -522,6 +543,7 @@ if (gotSingleInstanceLock) {
         if (prefs.autoPaste) {
           const pasteRes = await pasteText(clipboard, platformAdapter, textToPaste, {
             restorePrevious: !prefs.keepClipboardCopy,
+            pressEnter,
           });
           pastedExternally = pasteRes.pasted;
           accessibilityGranted = pasteRes.accessibilityGranted;
@@ -638,6 +660,10 @@ if (gotSingleInstanceLock) {
         patch.cancelShortcut !== undefined
       ) {
         shortcuts.apply(next.toggleShortcut, next.pushToTalkShortcut, next.cancelShortcut);
+      }
+
+      if (patch.checkForUpdates !== undefined) {
+        updateChecker.setEnabled(next.checkForUpdates);
       }
 
       if (patch.pillAnchor !== undefined) {
@@ -764,6 +790,8 @@ if (gotSingleInstanceLock) {
       shortcuts.setCaptureActive(Boolean(active));
     });
 
+    ipcMain.handle(IPC.SETTINGS_OPEN_UPDATE_PAGE, () => openUpdatePage());
+
     // Create Tray & Pill Window
     tray = new TrayController({
       onStartRecording: () => {
@@ -796,6 +824,7 @@ if (gotSingleInstanceLock) {
       onOpenSettings: (section) => {
         settingsWin.open(section ?? 'general');
       },
+      onOpenUpdatePage: openUpdatePage,
       onQuit: () => {
         isQuitting = true;
         app.quit();
@@ -897,6 +926,15 @@ if (gotSingleInstanceLock) {
           fs.writeFileSync(path.join(outDir, `settings-${tab}.png`), img.toPNG());
         }
 
+        settingsWin.navigate('general');
+        await sleep(200);
+        await sw.webContents.executeJavaScript(
+          `for (const el of document.querySelectorAll('*')) if (getComputedStyle(el).overflowY === 'auto') el.scrollTop = el.scrollHeight`,
+        );
+        await sleep(200);
+        const bottom = await sw.webContents.capturePage();
+        fs.writeFileSync(path.join(outDir, 'settings-general-bottom.png'), bottom.toPNG());
+
         await asrBridge.dispose();
         pillWin.destroy();
         settingsWin.destroy();
@@ -915,7 +953,10 @@ if (gotSingleInstanceLock) {
       prefs,
       recordingState,
       modelsSnapshot,
+      availableUpdate: null,
     });
+    void audioMute.recoverFromCrash();
+    updateChecker.setEnabled(prefs.checkForUpdates);
 
     shortcuts.apply(prefs.toggleShortcut, prefs.pushToTalkShortcut, prefs.cancelShortcut);
 
@@ -934,8 +975,15 @@ if (gotSingleInstanceLock) {
       }
     });
 
-    app.on('before-quit', () => {
+    app.on('before-quit', (event) => {
       isQuitting = true;
+      if (audioMute.isHolding()) {
+        // Turn the sound back on before leaving, then quit for real.
+        event.preventDefault();
+        recordingState = 'idle';
+        void audioMute.setActive(false).then(() => app.quit());
+        return;
+      }
       shortcuts.dispose();
       tray?.destroy();
       void asrBridge.dispose();

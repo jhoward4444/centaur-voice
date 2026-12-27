@@ -36,6 +36,7 @@ export interface TrayCallbacks {
   onSelectPillStyle: (style: VoicePillIdleStyle) => void;
   onResetPillPosition: () => void;
   onOpenSettings: (section?: SettingsNavSection) => void;
+  onOpenUpdatePage: () => void;
   onQuit: () => void;
 }
 
@@ -43,6 +44,7 @@ export interface TrayRenderState {
   prefs: VoicePreferences;
   recordingState: VoiceRecordingState;
   modelsSnapshot: VoiceModelsSnapshot;
+  availableUpdate: string | null;
 }
 
 const WINDOWS_TRAY_GUID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -295,6 +297,11 @@ export class TrayController {
         ],
       },
       { type: 'separator' },
+      {
+        label: `Download Version ${state.availableUpdate}…`,
+        visible: state.availableUpdate !== null,
+        click: () => this.callbacks.onOpenUpdatePage(),
+      },
       {
         label: 'Settings…',
         click: () => this.callbacks.onOpenSettings('general'),

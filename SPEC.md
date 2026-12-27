@@ -10,6 +10,7 @@ It exists as its own completely independent desktop product so the owner can dic
 1. **Zero Dependency on Centaur, WSL, Ollama, Python, or Cloud APIs:**
    - Runs 100% natively inside its own Electron desktop process using local ONNX / Transformers.js speech models (`Parakeet Unified 0.6B`, `Parakeet TDT 0.6B v2`, `Parakeet Ultra 0.6B`, `Whisper Base`).
    - Uses deterministic `<1ms` local post-processing (`Clean`, `Prompt`, `Raw`) + Custom Vocabulary replacements — **zero Ollama, zero external LLM daemon, zero cloud calls**.
+   - Network use is limited to model downloads the user starts and one daily version check against GitHub Releases (`src/main/update-check.ts`), which has an off switch and never downloads or installs anything.
 2. **System Tray / Menu Bar Only — Zero Taskbar or Dock Clutter:**
    - **Windows:** `skipTaskbar: true` on ALL windows (both the Floating Pill and the Settings popup). Nothing ever occupies a slot on the Windows bottom taskbar. Lives exclusively in the Windows System Tray (notification area) + Floating Micro-Pill.
    - **macOS:** `app.dock.hide()` on startup so no icon sits in the macOS Dock. Lives exclusively in the macOS top Menu Bar + Floating Micro-Pill.
@@ -95,7 +96,7 @@ The Floating Pill anchors by `{ centerX, bottomY }` (defaulting to bottom-center
   5. `Model ▸` (Radio submenu listing every **installed** model by `shortLabel` for 1-click model switching right from the tray, plus `Manage & Download Models…` at the bottom of the submenu)
   6. `Pill Style ▸` (Radio submenu: `Hairline`, `Micro`, `Always Expanded`, `Hidden When Idle` + `Reset Pill Position`)
   7. `---`
-  8. `Settings…`
+  8. `Download Version X.Y.Z…` *(only when a newer release exists; opens the GitHub release page)*, then `Settings…`
   9. `Quit Centaur Voice`
 
 ---
@@ -110,12 +111,15 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Active Model** quick dropdown (same synced selector as Models tab so everyday checks take 0 extra clicks) + status pill (`Ready · CPU 8 threads` or `No model installed — Download →`).
    - **Input Microphone** dropdown (`System Default Microphone` + enumerated hardware mics + `Rescan` icon button) and a sleek **Live Mic Input Meter** (only active while viewing General tab so zero idle mic drain when closed!).
    - **Avoid Bluetooth Earbud Mic** switch (default `On` — keeps AirPods/Bluetooth headphones in crisp stereo A2DP).
+   - **Mute Sound While Recording** switch (default `Off`): mutes the default speakers while recording. Sound that was already muted stays muted, and sound left muted by a crash is turned back on at the next launch (`src/main/audio-mute.ts`).
    - **Dictation Mode** segmented selector (`Clean` / `Prompt` / `Raw`) with 1-line description of the selected mode.
    - **End with a Period** switch (default `On`, all modes — `src/engine/sentence-ending.ts` adds a missing closing `.` or `?`; skips text under 4 words, unfinished endings such as "the" or "because", and addresses or file names).
    - **Auto-Paste into Active App** switch (default `On`; on macOS shows a 1-click *"Grant Accessibility Permission"* banner if `isTrustedAccessibilityClient(false)` returns false).
-   - **Keep Copy on Clipboard** switch (default `On`).
+   - **Press Enter After Pasting** switch (default `Off`): presses Enter 150ms after an automatic paste, only if the same window is still in front. Leaves out the usual trailing space. The held card's `Paste` button never presses Enter.
+   - **Keep Copy on Clipboard** switch (default `On`). When off, the previous clipboard is put back after pasting, including images, formatted text and copied files.
    - **Pill Resting Style** dropdown (`Hairline (48×8)` [default], `Micro Capsule`, `Always Expanded`, `Hidden Until Recording`) + `Reset Position` button.
    - **Launch at Startup** switch (`app.setLoginItemSettings`).
+   - **Check for Updates** switch (default `On`), with a `Download` button when a newer version exists.
 2. **Models (Dropdown Switcher + Download Manager + Extensible Catalog)**
    - **Top Row — Active Model Dropdown:** Clean select dropdown listing all installed models (`Parakeet Unified — 445 MB`, etc.). Selecting an installed model switches `selectedModelId` and hot-warms the ASR engine in the background.
    - **Hardware Acceleration Selector:** Compact segmented control (`Auto`, `GPU`, `CPU`) showing the live active execution provider badge (e.g., `CUDA`, `DirectML`, `Apple Silicon CPU (8 threads)`).

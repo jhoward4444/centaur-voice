@@ -17,6 +17,7 @@ const REQUIRED_SCREENSHOTS = [
   'pill-no-words.png',
   'pill-held.png',
   'settings-general.png',
+  'settings-general-bottom.png',
   'settings-models.png',
   'settings-vocabulary.png',
   'settings-shortcuts.png',
@@ -49,7 +50,8 @@ function runElectronCapture(outDir) {
   const invocation = resolveElectronInvocation();
   const args = [
     ...(invocation.prefixArgs ?? []),
-    mainEntry,
+    // The folder, not the entry file, so Electron reads the app's own version from package.json.
+    rootDir,
     `--capture-screenshots=${outDir}`,
   ];
 
