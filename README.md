@@ -44,7 +44,12 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 - **Press Enter After Pasting:** Sends chat messages without touching the keyboard. Skipped if you switch windows first. Off by default.
 - **Mute Sound While Recording:** Silences music and videos while you talk, then turns them back on. Off by default, because it also silences calls.
 - **Update Notice:** Tells you in the tray menu and Settings when a new version is out. You download and install it yourself.
-- **Custom Vocabulary & History:** Add custom spellings/replacements (e.g. `centar -> Centaur`) and review or copy recent dictations locally.
+- **Spoken Commands** (Clean and Prompt modes):
+  - Say **"scratch that"** to remove the sentence you just said.
+  - Say **"number one… number two…"** to get a numbered list.
+  - Say **"new line"** or **"new paragraph"** to break the text.
+- **Custom Vocabulary:** Add a name or term once and slightly misheard versions are fixed too (`Superbase` becomes `Supabase`). Real English words are never changed. For bigger mix-ups, add an exact rule (`versal -> Vercel`).
+- **History:** Review or copy recent dictations, stored only on your computer.
 - **Bluetooth-Friendly Audio Capture:** Option to prefer dedicated hardware mics over Bluetooth Hands-Free Profile (HFP) so your stereo headphone audio doesn't degrade while dictating.
 
 ---

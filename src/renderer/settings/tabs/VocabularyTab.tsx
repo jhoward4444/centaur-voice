@@ -145,7 +145,7 @@ export function VocabularyTab({ snapshot, onUpdatePrefs }: VocabularyTabProps) {
           className="mt-1.5"
           style={{ fontSize: '11px', color: 'var(--cv-text-muted)' }}
         >
-          Leave &ldquo;Spoken&rdquo; blank to enforce exact capitalization (e.g. TypeScript, ONNX).
+          Leave &ldquo;Spoken&rdquo; blank to fix capitals and slightly misheard versions (Superbase to Supabase).
         </div>
       </form>
 
@@ -246,7 +246,7 @@ export function VocabularyTab({ snapshot, onUpdatePrefs }: VocabularyTabProps) {
                           color: 'var(--cv-text-muted)',
                         }}
                       >
-                        Exact casing
+                        Term
                       </span>
                     </>
                   )}

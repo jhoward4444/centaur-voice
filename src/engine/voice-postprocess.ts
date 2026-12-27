@@ -7,7 +7,9 @@
 // RAM/VRAM (no LLM/Ollama required) and deterministic unit testing across Windows and macOS.
 
 import type { VoiceDictationMode } from '../shared/voice-types.js';
+import { fixNearMisses } from './near-miss-vocabulary.js';
 import { endWithPunctuation } from './sentence-ending.js';
+import { applyScratchThat, formatSpokenList } from './spoken-commands.js';
 
 /** Sound descriptions such as "[BLANK_AUDIO]", "(dramatic music)" or "[ Cheers and applause ]". */
 const BLANK_MARKER_RE =
@@ -66,7 +68,8 @@ function boundaryRegex(phrase: string): RegExp {
 }
 
 export function applyCustomVocabulary(input: string, vocabulary: readonly string[]): string {
-  let text = input;
+  // Near misses first, so a `from -> to` rule always has the last word.
+  let text = fixNearMisses(input, vocabulary.map((v) => v.trim()).filter((v) => v.indexOf('->') <= 0));
   for (const rawEntry of vocabulary) {
     const entry = rawEntry.trim();
     if (!entry) continue;
@@ -94,10 +97,11 @@ function capitalizeSentences(input: string): string {
 }
 
 function cleanDictation(text: string): string {
-  const out = text
+  const spoken = text
     .replace(FILLER_RE, ' ')
     .replace(NEW_PARAGRAPH_RE, '\n\n')
-    .replace(NEW_LINE_RE, '\n')
+    .replace(NEW_LINE_RE, '\n');
+  const out = applyScratchThat(spoken)
     .replace(STUTTER_RE, '$1')
     .replace(COMMA_STUTTER_RE, '$1')
     .replace(/[ \t]{2,}/g, ' ')
@@ -135,6 +139,7 @@ export function postprocessVoiceTranscript(
   const withVocab = applyCustomVocabulary(stripped, vocabulary);
   if (mode === 'raw') return finish(withVocab);
   const cleaned = finish(cleanDictation(withVocab));
-  if (mode === 'clean') return cleaned;
-  return formatAsPrompt(cleaned);
+  const listed = formatSpokenList(cleaned);
+  if (listed) return listed;
+  return mode === 'clean' ? cleaned : formatAsPrompt(cleaned);
 }

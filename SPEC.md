@@ -113,6 +113,7 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Avoid Bluetooth Earbud Mic** switch (default `On` — keeps AirPods/Bluetooth headphones in crisp stereo A2DP).
    - **Mute Sound While Recording** switch (default `Off`): mutes the default speakers while recording. Sound that was already muted stays muted, and sound left muted by a crash is turned back on at the next launch (`src/main/audio-mute.ts`).
    - **Dictation Mode** segmented selector (`Clean` / `Prompt` / `Raw`) with 1-line description of the selected mode.
+   - **Spoken commands** in Clean and Prompt (`src/engine/spoken-commands.ts`), deliberately cautious because a false match deletes words: "scratch that" must open a sentence or follow a comma, and removes the sentence before it; "number one ... number two ..." needs at least two items counting up from one. History's `Raw` view keeps everything.
    - **End with a Period** switch (default `On`, all modes — `src/engine/sentence-ending.ts` adds a missing closing `.` or `?`; skips text under 4 words, unfinished endings such as "the" or "because", and addresses or file names).
    - **Auto-Paste into Active App** switch (default `On`; on macOS shows a 1-click *"Grant Accessibility Permission"* banner if `isTrustedAccessibilityClient(false)` returns false).
    - **Press Enter After Pasting** switch (default `Off`): presses Enter 150ms after an automatic paste, only if the same window is still in front. Leaves out the usual trailing space. The held card's `Paste` button never presses Enter.
@@ -132,7 +133,7 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
 3. **Vocabulary**
    - Clean 2-column quick-add form:
      - **Spoken / Misheard** (optional, e.g. `centar`) `→` **Output / Exact Term** (e.g. `Centaur`) + `Add` button.
-     - Also supports single-term exact casing entries (e.g. `SuperWhisper`, `TypeScript`, `Parakeet`).
+     - Also supports single terms (e.g. `SuperWhisper`, `TypeScript`, `Parakeet`): fixes capitals, terms heard as separate words, and near misses of one letter (two from 8 letters up). Never changes a word in the bundled English word list, a word built on the term (`parakeets`), or part of an address or file name (`src/engine/near-miss-vocabulary.ts`). `from -> to` rules stay exact and win.
    - Pre-seeded helpful examples if user clicks *"Load Starter Tech Terms"* (never forced, user-deletable in 1 click).
    - Flat list of active rules with 1-click delete `×` and instant persistence.
 4. **Shortcuts**

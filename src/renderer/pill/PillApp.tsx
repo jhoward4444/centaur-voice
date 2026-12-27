@@ -3,6 +3,7 @@ import { Mic, Settings, X } from 'lucide-react';
 import { VoiceAudioRecorder, formatMicError } from '../../audio/audio-recorder.js';
 import { LiveDictationQueue } from '../../audio/live-dictation-queue.js';
 import { SoundWatch, emptyDictationMessage, micLostMessage, type OpenedMic } from '../../audio/mic-notices.js';
+import { hasScratchCommand } from '../../engine/spoken-commands.js';
 import { postprocessVoiceTranscript } from '../../engine/voice-postprocess.js';
 import type { PillInitPayload, PillVisualMode } from '../../shared/ipc-channels.js';
 import type {
@@ -241,9 +242,11 @@ export const PillApp: React.FC = () => {
       const gotWords = Boolean(result?.text.trim());
 
       if (!gotWords) {
-        const message = micLost
-          ? micLostMessage(0, false)
-          : emptyDictationMessage((recorded.samples.length / 16_000) * 1000, micRef.current);
+        let message: string | null;
+        // Nothing left because the user took it back is not a microphone problem.
+        if (hasScratchCommand(result?.rawText ?? '')) message = null;
+        else if (micLost) message = micLostMessage(0, false);
+        else message = emptyDictationMessage((recorded.samples.length / 16_000) * 1000, micRef.current);
         if (message) {
           void window.centaurPill.reportState({
             recordingState: 'error',
