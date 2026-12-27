@@ -35,7 +35,7 @@ const MODE_OPTIONS: readonly SegmentedOption<VoiceDictationMode>[] = [
 const MODE_DESCRIPTIONS: Record<VoiceDictationMode, string> = {
   clean: 'Removes filler words, applies punctuation, and capitalizes sentences.',
   prompt: 'Structures multi-sentence dictation into a concise lead line and bullet list.',
-  raw: 'Verbatim recognition output with custom vocabulary rules only.',
+  raw: 'Your exact words, with custom vocabulary applied.',
 };
 
 const PILL_STYLE_OPTIONS: readonly CustomSelectOption<VoicePillIdleStyle>[] = [
@@ -345,6 +345,17 @@ export function GeneralTab({
           options={MODE_OPTIONS}
           ariaLabel="Dictation Mode"
           onChange={(mode) => void onUpdatePrefs({ mode })}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label="End with a Period"
+        description="Adds a missing period or question mark. Skips short phrases and unfinished sentences."
+      >
+        <Switch
+          checked={prefs.endWithPeriod}
+          ariaLabel="End with a Period"
+          onChange={(endWithPeriod) => void onUpdatePrefs({ endWithPeriod })}
         />
       </SettingRow>
 

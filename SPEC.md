@@ -111,6 +111,7 @@ Left navigation rail (`176px` wide) with **5 crisp sections**:
    - **Input Microphone** dropdown (`System Default Microphone` + enumerated hardware mics + `Rescan` icon button) and a sleek **Live Mic Input Meter** (only active while viewing General tab so zero idle mic drain when closed!).
    - **Avoid Bluetooth Earbud Mic** switch (default `On` — keeps AirPods/Bluetooth headphones in crisp stereo A2DP).
    - **Dictation Mode** segmented selector (`Clean` / `Prompt` / `Raw`) with 1-line description of the selected mode.
+   - **End with a Period** switch (default `On`, all modes — `src/engine/sentence-ending.ts` adds a missing closing `.` or `?`; skips text under 4 words, unfinished endings such as "the" or "because", and addresses or file names).
    - **Auto-Paste into Active App** switch (default `On`; on macOS shows a 1-click *"Grant Accessibility Permission"* banner if `isTrustedAccessibilityClient(false)` returns false).
    - **Keep Copy on Clipboard** switch (default `On`).
    - **Pill Resting Style** dropdown (`Hairline (48×8)` [default], `Micro Capsule`, `Always Expanded`, `Hidden Until Recording`) + `Reset Position` button.

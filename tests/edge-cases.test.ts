@@ -79,9 +79,9 @@ describe('Gate 2 edge-case regression suite', () => {
     it('handles new line and new paragraph combinations and standalone directives', () => {
       expect(postprocessVoiceTranscript('new line', 'clean')).toBe('');
       expect(postprocessVoiceTranscript('new paragraph', 'clean')).toBe('');
-      expect(postprocessVoiceTranscript('hello new line new paragraph world', 'clean')).toBe('Hello\nWorld.');
-      expect(postprocessVoiceTranscript('hello new line', 'clean')).toBe('Hello.');
-      expect(postprocessVoiceTranscript('hello. new line, world', 'clean')).toBe('Hello.\nWorld.');
+      expect(postprocessVoiceTranscript('hello new line new paragraph world', 'clean')).toBe('Hello\nWorld');
+      expect(postprocessVoiceTranscript('hello new line', 'clean')).toBe('Hello');
+      expect(postprocessVoiceTranscript('hello. new line, world', 'clean')).toBe('Hello.\nWorld');
       expect(postprocessVoiceTranscript('first line. second line. new paragraph third line', 'prompt')).toBe(
         'First line.\n\n- Second line.\n- Third line.',
       );

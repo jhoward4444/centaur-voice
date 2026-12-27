@@ -18,6 +18,7 @@ import type {
 export const DEFAULT_PREFERENCES: VoicePreferences = {
   selectedModelId: 'parakeet-unified-en-0.6b',
   mode: 'clean',
+  endWithPeriod: true,
   computeDevice: 'auto',
   selectedMicDeviceId: 'default',
   avoidBluetoothMic: true,
@@ -87,6 +88,7 @@ export function sanitizePreferences(raw: unknown, base: VoicePreferences = DEFAU
         ? obj.selectedModelId.trim()
         : base.selectedModelId,
     mode: isMode(obj.mode) ? obj.mode : base.mode,
+    endWithPeriod: typeof obj.endWithPeriod === 'boolean' ? obj.endWithPeriod : base.endWithPeriod,
     computeDevice: isComputeDevice(obj.computeDevice) ? obj.computeDevice : base.computeDevice,
     selectedMicDeviceId:
       typeof obj.selectedMicDeviceId === 'string' && obj.selectedMicDeviceId.trim()

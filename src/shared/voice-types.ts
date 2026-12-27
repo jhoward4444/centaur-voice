@@ -137,6 +137,8 @@ export interface PillAnchor {
 export interface VoicePreferences {
   selectedModelId: VoiceModelId;
   mode: VoiceDictationMode;
+  /** Adds the closing `.` or `?` when the model leaves it off, in every mode. */
+  endWithPeriod: boolean;
   computeDevice: VoiceComputeDevice;
   selectedMicDeviceId: string;
   avoidBluetoothMic: boolean;
