@@ -7,6 +7,7 @@
 // RAM/VRAM (no LLM/Ollama required) and deterministic unit testing across Windows and macOS.
 
 import type { VoiceDictationMode } from '../shared/voice-types.js';
+import { endWithPunctuation } from './sentence-ending.js';
 
 /** Sound descriptions such as "[BLANK_AUDIO]", "(dramatic music)" or "[ Cheers and applause ]". */
 const BLANK_MARKER_RE =
@@ -93,7 +94,7 @@ function capitalizeSentences(input: string): string {
 }
 
 function cleanDictation(text: string): string {
-  let out = text
+  const out = text
     .replace(FILLER_RE, ' ')
     .replace(NEW_PARAGRAPH_RE, '\n\n')
     .replace(NEW_LINE_RE, '\n')
@@ -106,9 +107,7 @@ function cleanDictation(text: string): string {
     .replace(/^\s*[,.;]\s+/, '')
     .replace(/\s+([,.;!?])(?=\s|$)/g, '$1')
     .replace(/[,;]\s*$/, '');
-  out = capitalizeSentences(out);
-  if (out.length > 0 && !/[.!?:"')\]\n]$/.test(out)) out += '.';
-  return out;
+  return capitalizeSentences(out);
 }
 
 function formatAsPrompt(cleaned: string): string {
@@ -127,12 +126,15 @@ export function postprocessVoiceTranscript(
   rawText: string,
   mode: VoiceDictationMode,
   vocabulary: readonly string[] = [],
+  /** Off for `raw` by default: the live queue joins raw pieces, and a period may only go after the last one. */
+  addEnding = mode !== 'raw',
 ): string {
+  const finish = (text: string): string => (addEnding ? endWithPunctuation(text) : text);
   const stripped = rawText.replace(BLANK_MARKER_RE, ' ').replace(/[ \t]{2,}/g, ' ').trim();
   if (!stripped) return '';
   const withVocab = applyCustomVocabulary(stripped, vocabulary);
-  if (mode === 'raw') return withVocab;
-  const cleaned = cleanDictation(withVocab);
+  if (mode === 'raw') return finish(withVocab);
+  const cleaned = finish(cleanDictation(withVocab));
   if (mode === 'clean') return cleaned;
   return formatAsPrompt(cleaned);
 }

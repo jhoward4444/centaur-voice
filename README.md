@@ -39,7 +39,8 @@ Centaur Voice runs silently in your System Tray (Windows) or Menu Bar (macOS) wi
 - **Offline Post-Processing Modes:**
   - **Clean:** Removes filler words, applies punctuation, and capitalizes sentences.
   - **Prompt:** Formats multi-sentence thoughts into a concise lead line + bullet list.
-  - **Raw:** Verbatim transcript with your custom vocabulary rules only.
+  - **Raw:** Your exact words, with custom vocabulary applied.
+- **End with a Period:** Adds a closing period or question mark when the speech model leaves it off. Skips short phrases and sentences that sound unfinished. On by default, in **Settings → General**.
 - **Custom Vocabulary & History:** Add custom spellings/replacements (e.g. `centar -> Centaur`) and review or copy recent dictations locally.
 - **Bluetooth-Friendly Audio Capture:** Option to prefer dedicated hardware mics over Bluetooth Hands-Free Profile (HFP) so your stereo headphone audio doesn't degrade while dictating.
 

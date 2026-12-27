@@ -99,10 +99,10 @@ describe('voice-postprocess', () => {
       ['the, the thing I I want', 'The thing I want.'],
       ['add a new line item to the invoice', 'Add a new line item to the invoice.'],
       ['the ER doctor called', 'The ER doctor called.'],
-      ['do the entire prompt, um. Is that it', 'Do the entire prompt. Is that it.'],
+      ['do the entire prompt, um. Is that it', 'Do the entire prompt. Is that it?'],
       ['Um. So I think, uh, yes', 'So I think, yes.'],
       ['that is it. (dramatic music) [ Cheers and applause ] Meanwhile', 'That is it. Meanwhile.'],
-      ['I stopped there,', 'I stopped there.'],
+      ['I stopped right there,', 'I stopped right there.'],
       ['edit the .env file and wait ... then go', 'Edit the .env file and wait ... Then go.'],
     ])('keeps real words and tidy punctuation: %s', (input, expected) => {
       expect(postprocessVoiceTranscript(input, 'clean')).toBe(expected);

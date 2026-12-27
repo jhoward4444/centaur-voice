@@ -103,7 +103,12 @@ export const PillApp: React.FC = () => {
         return window.centaurPill.transcribeSegment(audioPcm16Base64, sampleRate);
       },
       (rawText) =>
-        postprocessVoiceTranscript(rawText, prefsRef.current?.mode ?? 'clean', prefsRef.current?.customVocabulary ?? []),
+        postprocessVoiceTranscript(
+          rawText,
+          prefsRef.current?.mode ?? 'clean',
+          prefsRef.current?.customVocabulary ?? [],
+          prefsRef.current?.endWithPeriod !== false,
+        ),
     );
   }, []);
 
